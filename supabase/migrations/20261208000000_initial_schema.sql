@@ -25,6 +25,13 @@ create type public.live_status as enum ('scheduled', 'live', 'ended');
 -- Private helpers live outside the API schema, so they can't be called over the network.
 create schema app;
 
+-- Bangladesh time. The database server runs on UTC, so "today" is worked out in Dhaka time;
+-- otherwise a fee collected at 1 AM would be dated yesterday.
+create function app.local_date(p_at timestamptz) returns date language sql immutable as $$
+  select (p_at at time zone 'Asia/Dhaka')::date
+$$;
+create function app.today() returns date language sql stable as $$ select app.local_date(now()) $$;
+
 -- ───────────────────────────── Centers and staff ─────────────────────────────
 
 create table public.centers (
@@ -37,7 +44,10 @@ create table public.centers (
   -- Billing fields change only through the payment system (service role), never from the app.
   plan          public.plan_id not null default 'basic',
   billing_cycle public.billing_cycle not null default 'monthly',
-  plan_renews_on date,
+  -- A new center gets a 14-day free trial. When paid_until (plus 7 days' grace) passes, the
+  -- center can still read and export its data but can't add or change anything until it pays.
+  trial         boolean not null default true,
+  paid_until    date not null default app.today() + 14,
   sms_balance   integer not null default 0 check (sms_balance >= 0),
   reg_counter   integer not null default 0,
   created_at    timestamptz not null default now()
@@ -83,6 +93,25 @@ language sql stable security definer set search_path = '' as $$
   select app.role_in(p_center) is not null
 $$;
 
+-- Whether the center's subscription or trial is current, allowing 7 days' grace.
+create function app.subscription_ok(p_center uuid) returns boolean
+language sql stable security definer set search_path = '' as $$
+  select coalesce((select c.paid_until + 7 >= app.today() from public.centers c where c.id = p_center), false)
+$$;
+
+-- May the signed-in user change this center's data? Reading stays allowed after expiry.
+create function app.can_write(p_center uuid, p_roles public.member_role[]) returns boolean
+language sql stable security definer set search_path = '' as $$
+  select app.has_role(p_center, p_roles) and app.subscription_ok(p_center)
+$$;
+
+-- The signed-in user's name at this center, for "received by" on receipts.
+create function app.staff_name(p_center uuid) returns text
+language sql stable security definer set search_path = '' as $$
+  select coalesce(nullif(m.display_name, ''), 'Staff') from public.memberships m
+  where m.user_id = auth.uid() and m.center_id = p_center
+$$;
+
 -- Role groups used by the policies below.
 create function app.all_roles() returns public.member_role[] language sql immutable as $$ select '{owner,admin,accountant,teacher}'::public.member_role[] $$;
 create function app.money_roles() returns public.member_role[] language sql immutable as $$ select '{owner,admin,accountant}'::public.member_role[] $$;
@@ -114,7 +143,7 @@ create table public.students (
   guardian_phone2   text not null default '' check (guardian_phone2 = '' or guardian_phone2 ~ '^01[3-9][0-9]{8}$'),
   admission_fee     integer not null default 0 check (admission_fee >= 0),
   monthly_fee       integer not null default 0 check (monthly_fee >= 0),
-  admission_date    date not null default current_date,
+  admission_date    date not null default app.today(),
   referred_by       text not null default '',
   course            text not null default '',
   course_class      text not null default '',
@@ -141,7 +170,7 @@ create table public.transactions (
   category    text not null check (char_length(category) between 1 and 60),
   method      public.payment_method not null,
   amount      integer not null check (amount > 0 and amount <= 10000000),
-  date        date not null default current_date,
+  date        date not null default app.today(),
   student_id  uuid,
   for_month   text check (for_month ~ '^[0-9]{4}-(0[1-9]|1[0-2])$'),
   txn_id      text check (txn_id ~ '^[A-Z0-9]{8,12}$'),
@@ -236,7 +265,7 @@ create table public.recordings (
   class_name   text not null,
   duration_sec integer not null default 0 check (duration_sec >= 0),
   views        integer not null default 0 check (views >= 0),
-  date         date not null default current_date,
+  date         date not null default app.today(),
   size_mb      integer not null default 0 check (size_mb >= 0),
   published    boolean not null default false,
   storage_path text,
@@ -281,7 +310,7 @@ create table public.invoices (
   id         uuid primary key default gen_random_uuid(),
   center_id  uuid not null references public.centers on delete cascade,
   ref        text not null,
-  date       date not null default current_date,
+  date       date not null default app.today(),
   plan       public.plan_id not null,
   cycle      public.billing_cycle not null,
   amount     integer not null check (amount >= 0),
@@ -342,6 +371,19 @@ create trigger guard_notices before update on public.notices for each row execut
 create trigger guard_live before update on public.live_sessions for each row execute function app.guard_update();
 create trigger guard_recordings before update on public.recordings for each row execute function app.guard_update();
 
+-- Who recorded a payment comes from the signed-in account, never from what the app sends.
+-- (Without a signed-in user, for example when importing an old backup, the given name is kept.)
+create function app.stamp_transaction() returns trigger
+language plpgsql security definer set search_path = '' as $$
+begin
+  if auth.uid() is not null then
+    new.created_by := auth.uid();
+    new.created_by_name := coalesce(app.staff_name(new.center_id), 'Staff');
+  end if;
+  return new;
+end $$;
+create trigger stamp_transactions before insert on public.transactions for each row execute function app.stamp_transaction();
+
 -- Marks must fit the exam.
 create function app.check_marks() returns trigger language plpgsql as $$
 declare total integer;
@@ -376,7 +418,7 @@ alter table public.audit_log enable row level security;
 -- Centers: members read; owners and admins edit the profile (column grants below limit what).
 create policy centers_read on public.centers for select to authenticated using (app.is_member(id));
 create policy centers_edit on public.centers for update to authenticated
-  using (app.has_role(id, app.manager_roles())) with check (app.has_role(id, app.manager_roles()));
+  using (app.can_write(id, app.manager_roles())) with check (app.can_write(id, app.manager_roles()));
 
 -- Staff list: every member can see who else works at the center. Changes go through functions.
 create policy memberships_read on public.memberships for select to authenticated using (app.is_member(center_id));
@@ -388,32 +430,32 @@ create policy invitations_read on public.invitations for select to authenticated
 -- Students: everyone reads (teachers need names for attendance); money roles add and edit.
 create policy students_read on public.students for select to authenticated using (app.is_member(center_id));
 create policy students_edit on public.students for update to authenticated
-  using (app.has_role(center_id, app.money_roles())) with check (app.has_role(center_id, app.money_roles()));
+  using (app.can_write(center_id, app.money_roles())) with check (app.can_write(center_id, app.money_roles()));
 
 -- Money: only money roles, and only reading or adding; voiding goes through a function.
 create policy transactions_read on public.transactions for select to authenticated using (app.has_role(center_id, app.money_roles()));
 create policy transactions_add on public.transactions for insert to authenticated
-  with check (app.has_role(center_id, app.money_roles()) and student_id is null and created_by = auth.uid());
+  with check (app.can_write(center_id, app.money_roles()) and student_id is null);
 
 -- Teaching data: everyone reads, teaching roles write.
 create policy exams_read on public.exams for select to authenticated using (app.is_member(center_id));
 create policy exams_write on public.exams for all to authenticated
-  using (app.has_role(center_id, app.teaching_roles())) with check (app.has_role(center_id, app.teaching_roles()));
+  using (app.can_write(center_id, app.teaching_roles())) with check (app.can_write(center_id, app.teaching_roles()));
 create policy results_read on public.exam_results for select to authenticated using (app.is_member(center_id));
 create policy results_write on public.exam_results for all to authenticated
-  using (app.has_role(center_id, app.teaching_roles())) with check (app.has_role(center_id, app.teaching_roles()));
+  using (app.can_write(center_id, app.teaching_roles())) with check (app.can_write(center_id, app.teaching_roles()));
 create policy attendance_read on public.attendance for select to authenticated using (app.is_member(center_id));
 create policy attendance_write on public.attendance for all to authenticated
-  using (app.has_role(center_id, app.teaching_roles())) with check (app.has_role(center_id, app.teaching_roles()));
+  using (app.can_write(center_id, app.teaching_roles())) with check (app.can_write(center_id, app.teaching_roles()));
 create policy notices_read on public.notices for select to authenticated using (app.is_member(center_id));
 create policy notices_write on public.notices for all to authenticated
-  using (app.has_role(center_id, app.teaching_roles())) with check (app.has_role(center_id, app.teaching_roles()));
+  using (app.can_write(center_id, app.teaching_roles())) with check (app.can_write(center_id, app.teaching_roles()));
 create policy live_read on public.live_sessions for select to authenticated using (app.is_member(center_id));
 create policy live_write on public.live_sessions for all to authenticated
-  using (app.has_role(center_id, app.teaching_roles())) with check (app.has_role(center_id, app.teaching_roles()));
+  using (app.can_write(center_id, app.teaching_roles())) with check (app.can_write(center_id, app.teaching_roles()));
 create policy recordings_read on public.recordings for select to authenticated using (app.is_member(center_id));
 create policy recordings_write on public.recordings for all to authenticated
-  using (app.has_role(center_id, app.teaching_roles())) with check (app.has_role(center_id, app.teaching_roles()));
+  using (app.can_write(center_id, app.teaching_roles())) with check (app.can_write(center_id, app.teaching_roles()));
 
 -- SMS history: read by money roles; written only by send_sms(). Purchases and invoices are
 -- written by the payment system (Phase 3), never by the app.
@@ -440,7 +482,8 @@ grant update (name, branch, phone, address, fee_due_day) on public.centers to au
 grant update (display_name, notifications_seen_at) on public.memberships to authenticated;
 
 revoke insert, update, delete on public.transactions from authenticated;
-grant insert (center_id, ref, kind, title, category, method, amount, date, created_by, created_by_name) on public.transactions to authenticated;
+-- id is the app's own, so a payment re-sent after a dropped connection can't be saved twice.
+grant insert (id, center_id, ref, kind, title, category, method, amount, date) on public.transactions to authenticated;
 
 -- Students are added only through admit_student(); staff edit the profile fields and
 -- archive (active) or remove (deleted_at) a student, never the ID, center or history.
@@ -473,9 +516,16 @@ begin
   end if;
 end $$;
 
-create function app.staff_name() returns text language sql stable security definer set search_path = '' as $$
-  select coalesce(nullif(m.display_name, ''), 'Staff') from public.memberships m where m.user_id = auth.uid() limit 1
-$$;
+-- Like require_role, for actions that add or change data: these stop when the plan expires.
+create function app.require_write(p_center uuid, p_roles public.member_role[]) returns void
+language plpgsql stable security definer set search_path = '' as $$
+begin
+  perform app.require_role(p_center, p_roles);
+  if not app.subscription_ok(p_center) then
+    raise exception 'subscription_expired' using errcode = '42501';
+  end if;
+end $$;
+
 
 create function app.plan_student_limit(p_plan public.plan_id) returns integer language sql immutable as $$
   select case p_plan when 'basic' then 200 when 'pro' then 1500 else 2147483647 end
@@ -491,6 +541,11 @@ begin
   if (select count(*) from public.memberships where user_id = auth.uid() and role = 'owner') >= 5 then
     raise exception 'too_many_centers';
   end if;
+  -- One free trial at a time: a second center starts only once the first one is paid for.
+  if exists (select 1 from public.memberships m join public.centers c on c.id = m.center_id
+             where m.user_id = auth.uid() and m.role = 'owner' and c.trial) then
+    raise exception 'trial_in_use';
+  end if;
   insert into public.centers (name) values (trim(p_name)) returning id into v_center;
   insert into public.memberships (center_id, user_id, role, display_name) values (v_center, auth.uid(), 'owner', trim(p_owner_name));
   return v_center;
@@ -500,7 +555,8 @@ end $$;
  * Admits a student and books the admission fee as income, in one step: either both are saved
  * or neither is. The registration ID comes from the center's own counter.
  */
-create function public.admit_student(p_center uuid, p_student jsonb, p_payment_method public.payment_method default 'Cash')
+create function public.admit_student(p_center uuid, p_student jsonb, p_payment_method public.payment_method default 'Cash',
+                                     p_request_id uuid default null)
 returns public.students
 language plpgsql security definer set search_path = '' as $$
 declare
@@ -508,7 +564,16 @@ declare
   v_count integer;
   v_student public.students;
 begin
-  perform app.require_role(p_center, app.money_roles());
+  perform app.require_write(p_center, app.money_roles());
+
+  -- The same admission sent again (say, retried after the connection dropped) returns the first one.
+  if p_request_id is not null then
+    select * into v_student from public.students where id = p_request_id;
+    if found then
+      if v_student.center_id <> p_center then raise exception 'not_allowed' using errcode = '42501'; end if;
+      return v_student;
+    end if;
+  end if;
 
   select * into v_center from public.centers where id = p_center for update;
   select count(*) into v_count from public.students where center_id = p_center and active and deleted_at is null;
@@ -524,22 +589,22 @@ begin
       'blood_group', '', 'phone', '', 'whatsapp', '', 'present_address', '', 'permanent_address', '',
       'guardian_name', '', 'guardian_phone1', '', 'guardian_phone2', '', 'admission_fee', 0, 'monthly_fee', 0,
       'referred_by', '', 'course', '', 'course_class', '') || jsonb_strip_nulls(p_student));
-  v_student.id := gen_random_uuid();
+  v_student.id := coalesce(p_request_id, gen_random_uuid());
   v_student.center_id := p_center;
-  v_student.reg_id := format('REG-%s-%s', to_char(current_date, 'YYYY'), lpad(v_center.reg_counter::text, 4, '0'));
+  v_student.reg_id := format('REG-%s-%s', to_char(app.today(), 'YYYY'), lpad(v_center.reg_counter::text, 4, '0'));
   v_student.active := true;
   v_student.deleted_at := null;
   v_student.created_by := auth.uid();
   v_student.created_at := now();
   v_student.updated_at := now();
   v_student.subjects := coalesce(v_student.subjects, '{}');
-  v_student.admission_date := coalesce(v_student.admission_date, current_date);
+  v_student.admission_date := coalesce(v_student.admission_date, app.today());
   insert into public.students select v_student.*;
 
   if coalesce(v_student.admission_fee, 0) > 0 then
-    insert into public.transactions (center_id, ref, kind, title, category, method, amount, date, student_id, created_by, created_by_name)
+    insert into public.transactions (center_id, ref, kind, title, category, method, amount, date, student_id)
     values (p_center, format('INV-%s', substr(md5(random()::text), 1, 8)), 'income', format('Admission fee — %s', v_student.name),
-            'Admission fee', p_payment_method, v_student.admission_fee, v_student.admission_date, v_student.id, auth.uid(), app.staff_name());
+            'Admission fee', p_payment_method, v_student.admission_fee, v_student.admission_date, v_student.id);
   end if;
 
   return v_student;
@@ -550,15 +615,24 @@ end $$;
  * same TrxID can't be recorded twice in a center.
  */
 create function public.collect_tuition(p_center uuid, p_student uuid, p_amount integer, p_method public.payment_method,
-                                       p_for_month text, p_txn_id text default null)
+                                       p_for_month text, p_txn_id text default null, p_request_id uuid default null)
 returns public.transactions
 language plpgsql security definer set search_path = '' as $$
 declare
   v_student public.students;
   v_txn_id text := nullif(upper(trim(coalesce(p_txn_id, ''))), '');
   v_row public.transactions;
+  v_constraint text;
 begin
-  perform app.require_role(p_center, app.money_roles());
+  perform app.require_write(p_center, app.money_roles());
+
+  if p_request_id is not null then
+    select * into v_row from public.transactions where id = p_request_id;
+    if found then
+      if v_row.center_id <> p_center then raise exception 'not_allowed' using errcode = '42501'; end if;
+      return v_row;
+    end if;
+  end if;
 
   select * into v_student from public.students where id = p_student and center_id = p_center and deleted_at is null;
   if not found then raise exception 'student_not_found'; end if;
@@ -568,12 +642,16 @@ begin
   end if;
 
   begin
-    insert into public.transactions (center_id, ref, kind, title, category, method, amount, date, student_id, for_month, txn_id, created_by, created_by_name)
-    values (p_center, format('INV-%s', substr(md5(random()::text), 1, 8)), 'income', format('Monthly tuition — %s', v_student.name),
-            'Tuition fee', p_method, p_amount, current_date, p_student, p_for_month, v_txn_id, auth.uid(), app.staff_name())
+    insert into public.transactions (id, center_id, ref, kind, title, category, method, amount, date, student_id, for_month, txn_id)
+    values (coalesce(p_request_id, gen_random_uuid()), p_center, format('INV-%s', substr(md5(random()::text), 1, 8)), 'income', format('Monthly tuition — %s', v_student.name),
+            'Tuition fee', p_method, p_amount, app.today(), p_student, p_for_month, v_txn_id)
     returning * into v_row;
   exception when unique_violation then
-    raise exception 'duplicate_txn_id: % is already recorded', v_txn_id;
+    get stacked diagnostics v_constraint = constraint_name;
+    if v_constraint = 'transactions_txn_id_once' then
+      raise exception 'duplicate_txn_id: % is already recorded', v_txn_id;
+    end if;
+    raise;
   end;
   return v_row;
 end $$;
@@ -585,7 +663,7 @@ declare v_center uuid;
 begin
   select center_id into v_center from public.transactions where id = p_id;
   if v_center is null then raise exception 'not_found'; end if;
-  perform app.require_role(v_center, app.money_roles());
+  perform app.require_write(v_center, app.money_roles());
   update public.transactions set voided_at = now(), voided_by = auth.uid(), void_reason = left(p_reason, 200)
   where id = p_id and voided_at is null;
 end $$;
@@ -596,7 +674,7 @@ declare v_center uuid;
 begin
   select center_id into v_center from public.transactions where id = p_id;
   if v_center is null then raise exception 'not_found'; end if;
-  perform app.require_role(v_center, app.money_roles());
+  perform app.require_write(v_center, app.money_roles());
   begin
     update public.transactions set voided_at = null, voided_by = null, void_reason = null where id = p_id;
   exception when unique_violation then
@@ -608,7 +686,8 @@ end $$;
  * Queues an SMS to the guardians of the given students and takes the credits, all at once.
  * Credits are worked out here from the message, so the app can't under-charge.
  */
-create function public.send_sms(p_center uuid, p_title text, p_audience text, p_message text, p_students uuid[])
+create function public.send_sms(p_center uuid, p_title text, p_audience text, p_message text, p_students uuid[],
+                                p_request_id uuid default null)
 returns public.sms_campaigns
 language plpgsql security definer set search_path = '' as $$
 declare
@@ -616,7 +695,14 @@ declare
   v_credits integer;
   v_campaign public.sms_campaigns;
 begin
-  perform app.require_role(p_center, app.all_roles());
+  perform app.require_write(p_center, app.all_roles());
+  if p_request_id is not null then
+    select * into v_campaign from public.sms_campaigns where id = p_request_id;
+    if found then
+      if v_campaign.center_id <> p_center then raise exception 'not_allowed' using errcode = '42501'; end if;
+      return v_campaign;
+    end if;
+  end if;
   if char_length(coalesce(p_message, '')) = 0 then raise exception 'empty_message'; end if;
 
   select count(*) into v_recipients from public.students s
@@ -627,8 +713,8 @@ begin
   update public.centers set sms_balance = sms_balance - v_credits where id = p_center and sms_balance >= v_credits;
   if not found then raise exception 'insufficient_credits: % needed', v_credits; end if;
 
-  insert into public.sms_campaigns (center_id, title, audience, message, recipients, credits, sent_by)
-  values (p_center, left(p_title, 200), left(p_audience, 200), p_message, v_recipients, v_credits, auth.uid())
+  insert into public.sms_campaigns (id, center_id, title, audience, message, recipients, credits, sent_by)
+  values (coalesce(p_request_id, gen_random_uuid()), p_center, left(p_title, 200), left(p_audience, 200), p_message, v_recipients, v_credits, auth.uid())
   returning * into v_campaign;
   insert into public.sms_campaign_recipients (campaign_id, student_id, phone)
   select v_campaign.id, s.id, s.guardian_phone1 from public.students s
@@ -641,11 +727,22 @@ create function public.invite_staff(p_center uuid, p_email text, p_role public.m
 language plpgsql security definer set search_path = '' as $$
 declare v_token text;
 begin
-  perform app.require_role(p_center, '{owner}');
+  perform app.require_write(p_center, '{owner}');
   if p_role = 'owner' then raise exception 'not_allowed: a center has one owner'; end if;
   insert into public.invitations (center_id, email, role, invited_by) values (p_center, lower(trim(p_email)), p_role, auth.uid())
   returning token into v_token;
   return v_token;
+end $$;
+
+/** Owner withdraws an invitation that hasn't been accepted (for example, sent to the wrong email). */
+create function public.cancel_invitation(p_invitation uuid) returns void
+language plpgsql security definer set search_path = '' as $$
+declare v_center uuid;
+begin
+  select center_id into v_center from public.invitations where id = p_invitation and accepted_at is null;
+  if v_center is null then raise exception 'invitation_invalid'; end if;
+  perform app.require_role(v_center, '{owner}');
+  delete from public.invitations where id = p_invitation;
 end $$;
 
 /** The invited person, signed in with the invited email, joins the center. */
