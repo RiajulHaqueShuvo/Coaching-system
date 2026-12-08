@@ -1,3 +1,4 @@
+import { formatCount, localTimeText, tr } from '../lib/locale'
 import { useMemo, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import {
@@ -79,32 +80,32 @@ export default function Students() {
         s.monthlyFee, FEE_STATUS_META[fee].label, attendance ?? '', s.admissionDate, s.active ? 'Yes' : 'No',
       ]),
     )
-    toast({ tone: 'success', title: 'Export ready', description: `${list.length} students saved as a CSV file (opens in Excel).` })
+    toast({ tone: 'success', title: tr("Export ready"), description: tr('{n} students saved as a CSV file (opens in Excel).', { n: list.length }) })
   }
 
   const confirmDelete = () => {
     if (!deleting) return
     const undo = deleteStudent(deleting.student.id)
     setSelected((prev) => { const next = new Set(prev); next.delete(deleting.student.id); return next })
-    toast({ tone: 'success', title: 'Student deleted', description: `${deleting.student.name}. Their payments stay in Income.`, action: { label: 'Undo', onClick: undo } })
+    toast({ tone: 'success', title: tr("Student deleted"), description: tr('{name}. Their payments stay in Income.', { name: deleting.student.name }), action: { label: tr("Undo"), onClick: undo } })
     setDeleting(null)
   }
 
   const bulkSetActive = (active: boolean) => {
     selected.forEach((id) => setStudentActive(id, active))
-    toast({ tone: 'success', title: active ? 'Students activated' : 'Students deactivated', description: `${selected.size} student(s) updated.` })
+    toast({ tone: 'success', title: active ? tr("Students activated") : tr("Students deactivated"), description: tr('{n} student(s) updated.', { n: selected.size }) })
     setSelected(new Set())
   }
 
   return (
     <>
       <PageHeader
-        title="Student Management"
-        description="Search, filter and manage every enrolled student."
+        title={tr("Student Management")}
+        description={tr("Search, filter and manage every enrolled student.")}
         actions={
           <>
-            <Button variant="secondary" icon={Download} onClick={() => exportCsv(filtered)} disabled={!filtered.length}>Export</Button>
-            <Button icon={UserPlus} onClick={() => navigate('/admission')}>Add student</Button>
+            <Button variant="secondary" icon={Download} onClick={() => exportCsv(filtered)} disabled={!filtered.length}>{tr("Export")}</Button>
+            <Button icon={UserPlus} onClick={() => navigate('/admission')}>{tr("Add student")}</Button>
           </>
         }
       />
@@ -112,22 +113,22 @@ export default function Students() {
       <Card className="overflow-hidden">
         <div className="flex flex-col gap-3 border-b border-line p-4 lg:flex-row lg:items-center lg:justify-between">
           <Segmented
-            label="Filter by status"
+            label={tr("Filter by status")}
             value={status}
             onChange={(v) => { setStatus(v); setPage(1) }}
             options={[
-              { value: 'all', label: 'All', count: counts.all },
-              { value: 'active', label: 'Active', count: counts.active },
-              { value: 'due', label: 'Fee due', count: counts.due },
-              { value: 'inactive', label: 'Inactive', count: counts.inactive },
+              { value: 'all', label: tr("All"), count: counts.all },
+              { value: 'active', label: tr("Active"), count: counts.active },
+              { value: 'due', label: tr("Fee due"), count: counts.due },
+              { value: 'inactive', label: tr("Inactive"), count: counts.inactive },
             ]}
           />
           <div className="flex flex-col gap-3 sm:flex-row">
-            <SearchInput value={query} onChange={(v) => { setQuery(v); setPage(1) }} placeholder="Search name, ID, phone…" />
+            <SearchInput value={query} onChange={(v) => { setQuery(v); setPage(1) }} placeholder={tr("Search name, ID, phone…")} />
             <div className="sm:w-44">
-              <Select value={classFilter} onChange={(e) => { setClassFilter(e.target.value); setPage(1) }} aria-label="Filter by class" className="h-10">
-                <option value="">All classes</option>
-                {CLASSES.map((c) => <option key={c}>{c}</option>)}
+              <Select value={classFilter} onChange={(e) => { setClassFilter(e.target.value); setPage(1) }} aria-label={tr("Filter by class")} className="h-10">
+                <option value="">{tr("All classes")}</option>
+                {CLASSES.map((c) => <option key={c} value={c}>{tr(c)}</option>)}
               </Select>
             </div>
           </div>
@@ -135,13 +136,13 @@ export default function Students() {
 
         {selected.size > 0 && (
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line bg-brand-50/60 px-4 py-2.5 text-[13px]">
-            <span className="font-semibold text-brand-700">{selected.size} selected</span>
+            <span className="font-semibold text-brand-700">{tr('{n} selected', { n: selected.size })}</span>
             <div className="flex flex-wrap gap-2">
-              <Button size="sm" variant="secondary" icon={MessageSquare} onClick={() => navigate(`/sms?to=${[...selected].join(',')}`)}>Send SMS</Button>
-              <Button size="sm" variant="secondary" icon={Download} onClick={() => exportCsv(rowsAll.filter((r) => selected.has(r.student.id)))}>Export</Button>
-              <Button size="sm" variant="secondary" icon={UserX} onClick={() => bulkSetActive(false)}>Deactivate</Button>
-              <Button size="sm" variant="secondary" icon={UserCheck} onClick={() => bulkSetActive(true)}>Activate</Button>
-              <Button size="sm" variant="ghost" onClick={() => setSelected(new Set())}>Clear</Button>
+              <Button size="sm" variant="secondary" icon={MessageSquare} onClick={() => navigate(`/sms?to=${[...selected].join(',')}`)}>{tr("Send SMS")}</Button>
+              <Button size="sm" variant="secondary" icon={Download} onClick={() => exportCsv(rowsAll.filter((r) => selected.has(r.student.id)))}>{tr("Export")}</Button>
+              <Button size="sm" variant="secondary" icon={UserX} onClick={() => bulkSetActive(false)}>{tr("Deactivate")}</Button>
+              <Button size="sm" variant="secondary" icon={UserCheck} onClick={() => bulkSetActive(true)}>{tr("Activate")}</Button>
+              <Button size="sm" variant="ghost" onClick={() => setSelected(new Set())}>{tr("Clear")}</Button>
             </div>
           </div>
         )}
@@ -149,57 +150,57 @@ export default function Students() {
         {rows.length === 0 ? (
           <EmptyState
             icon={Users}
-            title={rowsAll.length ? 'No students found' : 'No students yet'}
-            body={rowsAll.length ? 'Try a different search term or clear the filters.' : 'Admit your first student to get started.'}
+            title={rowsAll.length ? tr("No students found") : tr("No students yet")}
+            body={rowsAll.length ? tr("Try a different search term or clear the filters.") : tr("Admit your first student to get started.")}
             action={rowsAll.length
-              ? <Button variant="secondary" onClick={() => { setQuery(''); setClassFilter(''); setStatus('all') }}>Clear filters</Button>
-              : <Button icon={UserPlus} onClick={() => navigate('/admission')}>New admission</Button>}
+              ? <Button variant="secondary" onClick={() => { setQuery(''); setClassFilter(''); setStatus('all') }}>{tr("Clear filters")}</Button>
+              : <Button icon={UserPlus} onClick={() => navigate('/admission')}>{tr("New admission")}</Button>}
           />
         ) : (
-          <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Table">
+          <div className="overflow-x-auto" tabIndex={0} role="region" aria-label={tr("Table")}>
             <table className="table-base table-stack">
               <thead>
                 <tr>
-                  <th className="w-10"><input type="checkbox" aria-label="Select all on page" checked={allOnPageSelected} onChange={toggleAll} className="size-4 accent-brand-600" /></th>
-                  <th>Student</th><th>Class / time</th><th>Guardian</th><th>Attendance</th><th>This month</th><th className="text-right">Actions</th>
+                  <th className="w-10"><input type="checkbox" aria-label={tr("Select all on page")} checked={allOnPageSelected} onChange={toggleAll} className="size-4 accent-brand-600" /></th>
+                  <th>{tr("Student")}</th><th>{tr("Class / time")}</th><th>{tr("Guardian")}</th><th>{tr("Attendance")}</th><th>{tr("This month")}</th><th className="text-right">{tr("Actions")}</th>
                 </tr>
               </thead>
               <tbody>
                 {rows.map(({ student: s, status: fee, attendance, due }) => (
                   <tr key={s.id} className={selected.has(s.id) ? 'bg-brand-50/50' : undefined}>
-                    <td className="cell-check"><input type="checkbox" aria-label={`Select ${s.name}`} checked={selected.has(s.id)} onChange={() => toggleRow(s.id)} className="size-5 accent-brand-600 md:size-4" /></td>
+                    <td className="cell-check"><input type="checkbox" aria-label={tr('Select {name}', { name: s.name })} checked={selected.has(s.id)} onChange={() => toggleRow(s.id)} className="size-5 accent-brand-600 md:size-4" /></td>
                     <td className="cell-primary">
                       <button type="button" onClick={() => setViewingId(s.id)} className="flex items-center gap-3 text-left">
                         <Avatar name={s.name} src={s.photo} />
                         <div>
-                          <p className="flex items-center gap-2 font-semibold text-ink hover:text-brand-600">{s.name}{!s.active && <Badge tone="gray">Inactive</Badge>}</p>
+                          <p className="flex items-center gap-2 font-semibold text-ink hover:text-brand-600">{s.name}{!s.active && <Badge tone="gray">{tr("Inactive")}</Badge>}</p>
                           <p className="text-xs text-muted">{s.id}</p>
                         </div>
                       </button>
                     </td>
-                    <td data-label="Class / time"><p className="text-ink-soft">{s.className}</p><p className="text-xs text-muted">{s.classTime}</p></td>
-                    <td data-label="Guardian"><p className="text-ink-soft">{s.guardianName}</p><p className="text-xs text-muted">{s.guardianPhone1}</p></td>
-                    <td data-label="Attendance" className="min-w-32">
+                    <td data-label={tr("Class / time")}><p className="text-ink-soft">{tr(s.className)}</p><p className="text-xs text-muted">{localTimeText(s.classTime)}</p></td>
+                    <td data-label={tr("Guardian")}><p className="text-ink-soft">{s.guardianName}</p><p className="text-xs text-muted">{s.guardianPhone1}</p></td>
+                    <td data-label={tr("Attendance")} className="min-w-32">
                       <div className="flex items-center gap-2">
                         {attendance === null ? (
-                          <span className="text-xs text-muted">No roll call yet</span>
+                          <span className="text-xs text-muted">{tr("No roll call yet")}</span>
                         ) : (
                           <>
-                            <ProgressBar label={`${s.name} attendance`} value={attendance} tone={attendance >= 85 ? 'green' : attendance >= 75 ? 'amber' : 'red'} />
-                            <span className="w-9 text-xs font-semibold tabular-nums">{attendance}%</span>
+                            <ProgressBar label={tr('{name} attendance', { name: s.name })} value={attendance} tone={attendance >= 85 ? 'green' : attendance >= 75 ? 'amber' : 'red'} />
+                            <span className="w-9 text-xs font-semibold tabular-nums">{formatCount(attendance)}%</span>
                           </>
                         )}
                       </div>
                     </td>
-                    <td data-label="This month">
-                      <Badge tone={FEE_STATUS_META[fee].tone} dot>{FEE_STATUS_META[fee].label}</Badge>
-                      <p className="mt-1 text-xs text-muted">{due ? `${formatTaka(due)} due` : `${formatTaka(s.monthlyFee)}/mo`}</p>
+                    <td data-label={tr("This month")}>
+                      <Badge tone={FEE_STATUS_META[fee].tone} dot>{tr(FEE_STATUS_META[fee].label)}</Badge>
+                      <p className="mt-1 text-xs text-muted">{due ? tr('{amount} due', { amount: formatTaka(due) }) : tr('{amount}/mo', { amount: formatTaka(s.monthlyFee) })}</p>
                     </td>
                     <td className="cell-actions">
                       <div className="flex justify-end gap-1">
-                        <IconAction label={`View ${s.name}`} icon={Eye} onClick={() => setViewingId(s.id)} />
-                        <IconAction label={`Edit ${s.name}`} icon={Pencil} onClick={() => navigate(`/admission?edit=${s.id}`)} />
-                        <IconAction label={`Delete ${s.name}`} icon={Trash2} danger onClick={() => setDeleting(rowsAll.find((r) => r.student.id === s.id) ?? null)} />
+                        <IconAction label={tr('View {name}', { name: s.name })} icon={Eye} onClick={() => setViewingId(s.id)} />
+                        <IconAction label={tr('Edit {name}', { name: s.name })} icon={Pencil} onClick={() => navigate(`/admission?edit=${s.id}`)} />
+                        <IconAction label={tr('Delete {name}', { name: s.name })} icon={Trash2} danger onClick={() => setDeleting(rowsAll.find((r) => r.student.id === s.id) ?? null)} />
                       </div>
                     </td>
                   </tr>
@@ -211,14 +212,14 @@ export default function Students() {
 
         <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line px-4 py-3 text-[13px] text-muted">
           <span>
-            Showing <b className="text-ink">{filtered.length ? (currentPage - 1) * PAGE_SIZE + 1 : 0}–{Math.min(currentPage * PAGE_SIZE, filtered.length)}</b> of <b className="text-ink">{filtered.length}</b>
+            {tr('Showing {from}–{to} of {total}', { from: filtered.length ? (currentPage - 1) * PAGE_SIZE + 1 : 0, to: Math.min(currentPage * PAGE_SIZE, filtered.length), total: filtered.length })}
           </span>
           <div className="flex items-center gap-1">
-            <button type="button" aria-label="Previous page" disabled={currentPage === 1} onClick={() => setPage(currentPage - 1)} className="grid size-8 place-items-center rounded-lg border border-line bg-white hover:bg-gray-50 disabled:opacity-40"><ChevronLeft className="size-4" /></button>
+            <button type="button" aria-label={tr("Previous page")} disabled={currentPage === 1} onClick={() => setPage(currentPage - 1)} className="grid size-8 place-items-center rounded-lg border border-line bg-white hover:bg-gray-50 disabled:opacity-40"><ChevronLeft className="size-4" /></button>
             {Array.from({ length: pageCount }, (_, i) => i + 1).map((n) => (
-              <button key={n} type="button" onClick={() => setPage(n)} aria-current={n === currentPage ? 'page' : undefined} className={n === currentPage ? 'size-8 rounded-lg bg-brand-600 font-semibold text-white' : 'size-8 rounded-lg font-semibold hover:bg-gray-100'}>{n}</button>
+              <button key={n} type="button" onClick={() => setPage(n)} aria-current={n === currentPage ? 'page' : undefined} className={n === currentPage ? 'size-8 rounded-lg bg-brand-600 font-semibold text-white' : 'size-8 rounded-lg font-semibold hover:bg-gray-100'}>{formatCount(n)}</button>
             ))}
-            <button type="button" aria-label="Next page" disabled={currentPage === pageCount} onClick={() => setPage(currentPage + 1)} className="grid size-8 place-items-center rounded-lg border border-line bg-white hover:bg-gray-50 disabled:opacity-40"><ChevronRight className="size-4" /></button>
+            <button type="button" aria-label={tr("Next page")} disabled={currentPage === pageCount} onClick={() => setPage(currentPage + 1)} className="grid size-8 place-items-center rounded-lg border border-line bg-white hover:bg-gray-50 disabled:opacity-40"><ChevronRight className="size-4" /></button>
           </div>
         </div>
       </Card>
@@ -226,14 +227,14 @@ export default function Students() {
       <Modal
         open={Boolean(viewing)}
         onClose={() => setViewingId(null)}
-        title="Student profile"
+        title={tr("Student profile")}
         footer={viewing && (
           <>
-            <Button variant="secondary" icon={viewing.student.active ? UserX : UserCheck} onClick={() => { setStudentActive(viewing.student.id, !viewing.student.active); toast({ tone: 'success', title: viewing.student.active ? 'Student deactivated' : 'Student activated' }) }}>
-              {viewing.student.active ? 'Deactivate' : 'Activate'}
+            <Button variant="secondary" icon={viewing.student.active ? UserX : UserCheck} onClick={() => { setStudentActive(viewing.student.id, !viewing.student.active); toast({ tone: 'success', title: viewing.student.active ? tr("Student deactivated") : tr("Student activated") }) }}>
+              {viewing.student.active ? tr("Deactivate") : tr("Activate")}
             </Button>
-            {viewing.status !== 'paid' && <Button variant="secondary" icon={Banknote} onClick={() => navigate(`/fee?collect=${viewing.student.id}`)}>Collect fee</Button>}
-            <Button icon={Pencil} onClick={() => navigate(`/admission?edit=${viewing.student.id}`)}>Edit</Button>
+            {viewing.status !== 'paid' && <Button variant="secondary" icon={Banknote} onClick={() => navigate(`/fee?collect=${viewing.student.id}`)}>{tr("Collect fee")}</Button>}
+            <Button icon={Pencil} onClick={() => navigate(`/admission?edit=${viewing.student.id}`)}>{tr("Edit")}</Button>
           </>
         )}
       >
@@ -243,11 +244,11 @@ export default function Students() {
       <Modal
         open={Boolean(deleting)}
         onClose={() => setDeleting(null)}
-        title="Delete this student?"
-        description={deleting ? `${deleting.student.name} (${deleting.student.id}) will be removed permanently.` : undefined}
-        footer={<><Button variant="secondary" onClick={() => setDeleting(null)}>Cancel</Button><Button variant="danger" icon={Trash2} onClick={confirmDelete}>Delete</Button></>}
+        title={tr("Delete this student?")}
+        description={deleting ? tr('{name} ({id}) will be removed permanently.', { name: deleting.student.name, id: deleting.student.id }) : undefined}
+        footer={<><Button variant="secondary" onClick={() => setDeleting(null)}>{tr("Cancel")}</Button><Button variant="danger" icon={Trash2} onClick={confirmDelete}>{tr("Delete")}</Button></>}
       >
-        <p className="text-sm text-muted">This cannot be undone. Payments they already made stay in your Income records. To keep the record but hide it, use <b>Deactivate</b> instead.</p>
+        <p className="text-sm text-muted">{tr('This cannot be undone. Payments they already made stay in your Income records. To keep the record but hide it, use Deactivate instead.')}</p>
       </Modal>
     </>
   )
@@ -262,29 +263,29 @@ function StudentProfile({ row, results, exams }: { row: StudentRow; results: Rec
         <Avatar name={s.name} src={s.photo} size="lg" />
         <div>
           <p className="text-base font-semibold">{s.name}</p>
-          <p className="text-[13px] text-muted">{s.id} · {s.className} · {s.classTime}</p>
+          <p className="text-[13px] text-muted">{s.id} · {tr(s.className)} · {localTimeText(s.classTime)}</p>
         </div>
       </div>
       <dl className="mt-5 grid grid-cols-2 gap-4 rounded-xl bg-gray-50 p-4 text-[13px]">
         {[
           ['Guardian', s.guardianName], ['Guardian phone', s.guardianPhone1], ['Student phone', s.phone], ['School', s.school],
-          ['Subjects', s.subjects.join(', ')], ['Course', s.course], ['Admitted', formatDate(s.admissionDate)], ['Monthly fee', formatTaka(s.monthlyFee)],
-          ['This month', `${FEE_STATUS_META[status].label}${due ? ` · ${formatTaka(due)} due` : ''}`], ['Attendance', formatAttendance(attendance)],
+          ['Subjects', s.subjects.map((x) => tr(x)).join(', ')], ['Course', tr(s.course)], ['Admitted', formatDate(s.admissionDate)], ['Monthly fee', formatTaka(s.monthlyFee)],
+          ['This month', `${tr(FEE_STATUS_META[status].label)}${due ? ` · ${tr('{amount} due', { amount: formatTaka(due) })}` : ''}`], ['Attendance', formatAttendance(attendance)],
         ].map(([k, v]) => (
-          <div key={k}><dt className="text-muted">{k}</dt><dd className="mt-0.5 font-semibold break-words text-ink">{v || '—'}</dd></div>
+          <div key={k}><dt className="text-muted">{tr(k)}</dt><dd className="mt-0.5 font-semibold break-words text-ink">{v || '—'}</dd></div>
         ))}
       </dl>
       {examResults.length > 0 && (
         <div className="mt-4">
-          <p className="mb-2 text-[13px] font-semibold">Recent results</p>
+          <p className="mb-2 text-[13px] font-semibold">{tr("Recent results")}</p>
           <ul className="space-y-1.5">
             {examResults.map((e) => (
-              <li key={e.id} className="flex justify-between text-[13px]"><span className="text-muted">{e.name}</span><b>{results[e.id][s.id]}/{e.totalMarks}</b></li>
+              <li key={e.id} className="flex justify-between text-[13px]"><span className="text-muted">{e.name}</span><b>{formatCount(results[e.id][s.id])}/{formatCount(e.totalMarks)}</b></li>
             ))}
           </ul>
         </div>
       )}
-      <a href={`tel:${s.guardianPhone1.replace(/\s/g, '')}`} className="mt-4 inline-flex items-center gap-2 text-[13px] font-semibold text-brand-600 hover:underline"><Phone className="size-4" /> Call guardian</a>
+      <a href={`tel:${s.guardianPhone1.replace(/\s/g, '')}`} className="mt-4 inline-flex items-center gap-2 text-[13px] font-semibold text-brand-600 hover:underline"><Phone className="size-4" /> {tr("Call guardian")}</a>
     </div>
   )
 }

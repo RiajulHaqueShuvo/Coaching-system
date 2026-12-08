@@ -44,6 +44,9 @@ export function getState(): Database {
   return state
 }
 
+// Dev and end-to-end tests read the live store to check money totals exactly, not just what the screen shows.
+if (import.meta.env.DEV) (window as unknown as { __edupilotDB: () => Database }).__edupilotDB = getState
+
 export function setState(updater: (db: Database) => Database): void {
   state = updater(state)
   persist()

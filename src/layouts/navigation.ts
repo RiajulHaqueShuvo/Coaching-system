@@ -2,28 +2,28 @@ import {
   ChartColumn, ClipboardCheck, CreditCard, LayoutGrid, Megaphone, MessageSquare, MonitorPlay,
   Receipt, Send, TrendingUp, UserPlus, Users, Video, Wallet, type LucideIcon,
 } from 'lucide-react'
-import type { TranslationKey } from '../lib/i18n'
 
 export interface NavItem {
   to: string
-  labelKey: TranslationKey
+  /** English label; translated at render. */
+  label: string
   icon: LucideIcon
 }
 
 /** Order matches the Figma sidebar exactly. */
 export const NAV_ITEMS: NavItem[] = [
-  { to: '/', labelKey: 'dashboard', icon: LayoutGrid },
-  { to: '/admission', labelKey: 'admission', icon: UserPlus },
-  { to: '/students', labelKey: 'students', icon: Users },
-  { to: '/fee', labelKey: 'fee', icon: Wallet },
-  { to: '/exams', labelKey: 'exam', icon: ChartColumn },
-  { to: '/attendance', labelKey: 'attendance', icon: ClipboardCheck },
-  { to: '/income', labelKey: 'income', icon: TrendingUp },
-  { to: '/expense', labelKey: 'expense', icon: Receipt },
-  { to: '/sms', labelKey: 'sms', icon: MessageSquare },
-  { to: '/sms-buy', labelKey: 'smsBuy', icon: Send },
-  { to: '/notice', labelKey: 'notice', icon: Megaphone },
-  { to: '/live-class', labelKey: 'liveClass', icon: MonitorPlay },
-  { to: '/live-record', labelKey: 'liveRecord', icon: Video },
-  { to: '/subscription', labelKey: 'subscription', icon: CreditCard },
+  { to: '/', label: 'Dashboard', icon: LayoutGrid },
+  { to: '/admission', label: 'Admission', icon: UserPlus },
+  { to: '/students', label: 'Student Management', icon: Users },
+  { to: '/fee', label: 'Fee', icon: Wallet },
+  { to: '/exams', label: 'Create Exam', icon: ChartColumn },
+  { to: '/attendance', label: 'Student Attendance', icon: ClipboardCheck },
+  { to: '/income', label: 'Income', icon: TrendingUp },
+  { to: '/expense', label: 'Expense', icon: Receipt },
+  { to: '/sms', label: 'SMS', icon: MessageSquare },
+  { to: '/sms-buy', label: 'SMS Buy', icon: Send },
+  { to: '/notice', label: 'Notice', icon: Megaphone },
+  { to: '/live-class', label: 'Live Class Controller', icon: MonitorPlay },
+  { to: '/live-record', label: 'Live Record Controller', icon: Video },
+  { to: '/subscription', label: 'Subscription', icon: CreditCard },
 ]

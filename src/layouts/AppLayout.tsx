@@ -1,3 +1,4 @@
+import { tr } from '../lib/locale'
 import { useEffect, useRef, useState } from 'react'
 import { NavLink, Outlet, useLocation } from 'react-router-dom'
 import { BookOpen, ChevronLeft, CircleHelp, GraduationCap, X } from 'lucide-react'
@@ -44,7 +45,7 @@ export default function AppLayout() {
   return (
     <div className="min-h-dvh">
       <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-[200] focus:rounded-lg focus:bg-white focus:px-4 focus:py-2 focus:shadow-pop">
-        Skip to content
+        {tr("Skip to content")}
       </a>
 
       {/* Mobile scrim */}
@@ -103,7 +104,7 @@ function Sidebar({ collapsed, mobileOpen, onToggleCollapse, onCloseMobile, onOpe
     <aside
       ref={asideRef}
       inert={hidden}
-      aria-label="Main navigation"
+      aria-label={tr("Main navigation")}
       className={cn(
         'fixed inset-y-0 left-0 z-50 flex flex-col border-r border-line bg-white transition-[width,transform] duration-300',
         isCompact ? 'w-[84px]' : 'w-[248px]',
@@ -116,27 +117,27 @@ function Sidebar({ collapsed, mobileOpen, onToggleCollapse, onCloseMobile, onOpe
         </span>
         {!isCompact && (
           <div className="min-w-0 leading-tight">
-            <p className="text-[17px] font-bold text-ink">EduPilot</p>
-            <p className="text-[10px] font-semibold tracking-[0.12em] text-muted uppercase">{t('coachingCenter')}</p>
+            <p className="text-[17px] font-bold text-ink">{tr("EduPilot")}</p>
+            <p className="text-[10px] font-semibold tracking-[0.12em] text-muted uppercase">{t('Coaching center')}</p>
           </div>
         )}
-        <button type="button" onClick={onCloseMobile} aria-label="Close menu" className="ml-auto rounded-lg p-1.5 text-muted hover:bg-gray-100 lg:hidden">
+        <button type="button" onClick={onCloseMobile} aria-label={tr("Close menu")} className="ml-auto rounded-lg p-1.5 text-muted hover:bg-gray-100 lg:hidden">
           <X className="size-5" />
         </button>
       </div>
 
       <nav className="flex-1 overflow-y-auto pb-4 scrollbar-thin">
-        {!isCompact && <p className="px-5 pt-3 pb-2 text-[11px] font-semibold tracking-[0.08em] text-subtle uppercase">{t('mainMenu')}</p>}
+        {!isCompact && <p className="px-5 pt-3 pb-2 text-[11px] font-semibold tracking-[0.08em] text-subtle uppercase">{t('Main menu')}</p>}
         <ul className={cn('space-y-0.5', isCompact ? 'px-3 pt-3' : 'px-3')}>
-          {NAV_ITEMS.map(({ to, labelKey, icon: Icon }) => {
+          {NAV_ITEMS.map(({ to, label, icon: Icon }) => {
             const badge = to === '/notice' && unreadNotices > 0 ? unreadNotices : undefined
             return (
             <li key={to}>
               <NavLink
                 to={to}
                 end={to === '/'}
-                title={isCompact ? t(labelKey) : undefined}
-                aria-label={isCompact ? t(labelKey) : undefined}
+                title={isCompact ? t(label) : undefined}
+                aria-label={isCompact ? t(label) : undefined}
                 className={({ isActive }) =>
                   cn(
                     'group relative flex h-10 items-center gap-3 rounded-lg text-[14px] font-medium transition-colors',
@@ -149,10 +150,10 @@ function Sidebar({ collapsed, mobileOpen, onToggleCollapse, onCloseMobile, onOpe
                   <>
                     {isActive && <span className="absolute top-1/2 -left-3 h-6 w-[3px] -translate-y-1/2 rounded-r-full bg-brand-600" aria-hidden />}
                     <Icon className={cn('size-[18px] shrink-0', isActive ? 'text-brand-600' : 'text-gray-500 group-hover:text-ink')} aria-hidden />
-                    {!isCompact && <span className="truncate">{t(labelKey)}</span>}
+                    {!isCompact && <span className="truncate">{t(label)}</span>}
                     {badge !== undefined && (
                       <span
-                        aria-label={`${badge} new`}
+                        aria-label={tr('{n} new', { n: badge })}
                         className={cn(
                           'grid min-w-5 place-items-center rounded-md bg-red-500 px-1 text-[11px] leading-5 font-bold text-white',
                           isCompact ? 'absolute top-1 right-1 min-w-4 text-[10px] leading-4' : 'ml-auto',
@@ -176,19 +177,19 @@ function Sidebar({ collapsed, mobileOpen, onToggleCollapse, onCloseMobile, onOpe
             <span className="grid size-8 place-items-center rounded-lg bg-white text-brand-600 shadow-card">
               <BookOpen className="size-4" aria-hidden />
             </span>
-            <p className="mt-3 text-[13px] font-semibold text-ink">{t('needHelp')}</p>
-            <p className="mt-0.5 text-xs text-muted">{t('helpBody')}</p>
-            <button type="button" onClick={onOpenGuide} className="mt-2.5 inline-block text-xs font-semibold text-brand-600 hover:underline">{t('viewGuide')}</button>
+            <p className="mt-3 text-[13px] font-semibold text-ink">{t('Need some help?')}</p>
+            <p className="mt-0.5 text-xs text-muted">{t('Explore our quick setup guide.')}</p>
+            <button type="button" onClick={onOpenGuide} className="mt-2.5 inline-block text-xs font-semibold text-brand-600 hover:underline">{t('View guide')}</button>
           </div>
         ) : (
-          <button type="button" title={t('needHelp')} aria-label={t('needHelp')} onClick={onOpenGuide} className="mx-auto grid size-10 place-items-center rounded-lg text-brand-600 hover:bg-brand-50">
+          <button type="button" title={t('Need some help?')} aria-label={t('Need some help?')} onClick={onOpenGuide} className="mx-auto grid size-10 place-items-center rounded-lg text-brand-600 hover:bg-brand-50">
             <CircleHelp className="size-5" aria-hidden />
           </button>
         )}
         <button
           type="button"
           onClick={onToggleCollapse}
-          aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+          aria-label={collapsed ? tr("Expand sidebar") : tr("Collapse sidebar")}
           className="absolute -right-3.5 bottom-6 hidden size-7 place-items-center rounded-full border border-line bg-white text-muted shadow-card transition hover:text-brand-600 lg:grid"
         >
           <ChevronLeft className={cn('size-4 transition-transform', collapsed && 'rotate-180')} />

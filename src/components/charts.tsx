@@ -1,3 +1,4 @@
+import { tr } from '../lib/locale'
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 
 /**
@@ -58,7 +59,7 @@ function SrTable({ caption, points, series, format }: { caption: string; points:
   return (
     <table className="sr-only">
       <caption>{caption}</caption>
-      <thead><tr><th scope="col">Month</th>{series.map((s) => <th key={s.key} scope="col">{s.name}</th>)}</tr></thead>
+      <thead><tr><th scope="col">{tr("Month")}</th>{series.map((s) => <th key={s.key} scope="col">{s.name}</th>)}</tr></thead>
       <tbody>
         {points.map((p) => (
           <tr key={p.key}><th scope="row">{p.label}</th>{series.map((s) => <td key={s.key}>{format(Number(p[s.key]))}</td>)}</tr>
@@ -129,7 +130,7 @@ export function LineChart({ data, series, height = 280, label, formatValue, form
           width={width}
           height={height}
           role="img"
-          aria-label={`${label}. Use the left and right arrow keys to read each month.`}
+          aria-label={tr('{label}. Use the left and right arrow keys to read each month.', { label })}
           tabIndex={0}
           className="block rounded-lg focus-visible:outline-2 focus-visible:outline-brand-500"
           onPointerMove={(e) => setActive(pickIndex(e.clientX, e.currentTarget.getBoundingClientRect()))}
@@ -295,7 +296,7 @@ export function ColumnChart({ data, valueKey, name, color, activeKey, onSelect, 
             <span className="font-semibold text-ink tabular-nums">{formatValue(values[shown])}</span>
             <span className="text-xs text-muted">{data[shown].label}</span>
           </p>
-          {onSelect && data[shown].key !== activeKey && <p className="mt-0.5 text-xs text-muted">Click to open this month</p>}
+          {onSelect && data[shown].key !== activeKey && <p className="mt-0.5 text-xs text-muted">{tr("Click to open this month")}</p>}
         </Tooltip>
       )}
 

@@ -11,6 +11,7 @@ import {
 import { Link } from 'react-router-dom'
 import { ArrowDownRight, ArrowUpRight, ChevronDown, ChevronRight, X, type LucideIcon } from 'lucide-react'
 import { avatarTint, cn, initials } from '../../lib/utils'
+import { formatCount, localDigits, tr } from '../../lib/locale'
 
 /* ───────────────────────── Button ───────────────────────── */
 
@@ -170,7 +171,7 @@ export function FormSection({
     <section id={id} aria-labelledby={`${id}-title`} className="card scroll-mt-40">
       <header className="flex items-center gap-4 rounded-t-2xl border-b border-line bg-gradient-to-r from-brand-50/50 to-white px-5 py-4 sm:px-6">
         <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-brand-50 text-xs font-bold text-brand-600 ring-1 ring-brand-100">
-          {step}
+          {localDigits(step)}
         </span>
         <div>
           <h2 id={`${id}-title`} className="text-[15px] font-semibold text-ink">{title}</h2>
@@ -190,8 +191,8 @@ export function PageHeader({ title, description, crumb, actions }: PageHeaderPro
   return (
     <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
       <div>
-        <nav aria-label="Breadcrumb" className="mb-2 flex items-center gap-1.5 text-xs">
-          <Link to="/" className="font-medium text-brand-600 hover:underline">Dashboard</Link>
+        <nav aria-label={tr("Breadcrumb")} className="mb-2 flex items-center gap-1.5 text-xs">
+          <Link to="/" className="font-medium text-brand-600 hover:underline">{tr("Dashboard")}</Link>
           <ChevronRight className="size-3 text-subtle" aria-hidden />
           <span className="text-muted">{crumb ?? title}</span>
         </nav>
@@ -260,12 +261,12 @@ export function StatCard({ label, value, icon: Icon, delta, hint, tone = 'brand'
           <Icon className="size-4 sm:size-5" aria-hidden />
         </span>
       </div>
-      <p className="mt-2 text-xl font-bold tracking-tight text-ink tabular-nums sm:text-2xl">{value}</p>
+      <p className="mt-2 text-xl font-bold tracking-tight text-ink tabular-nums sm:text-2xl">{localDigits(value)}</p>
       <div className="mt-2 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs">
         {delta !== undefined && (
           <span className={cn('inline-flex items-center gap-0.5 font-semibold', isUp ? 'text-emerald-700' : 'text-red-600')}>
             {isUp ? <ArrowUpRight className="size-3.5" /> : <ArrowDownRight className="size-3.5" />}
-            {Math.abs(delta)}%
+            {formatCount(Math.abs(delta))}%
           </span>
         )}
         {hint && <span className="text-muted">{hint}</span>}
@@ -308,7 +309,7 @@ export function Segmented<T extends string>({
           {opt.label}
           {opt.count !== undefined && (
             <span className={cn('rounded-full px-1.5 text-[11px]', value === opt.value ? 'bg-brand-50 text-brand-600' : 'bg-gray-200 text-muted')}>
-              {opt.count}
+              {formatCount(opt.count)}
             </span>
           )}
         </button>
@@ -364,7 +365,7 @@ export function Modal({ open, onClose, title, description, children, footer }: M
             <h2 id={titleId} className="text-base font-semibold text-ink">{title}</h2>
             {description && <p className="mt-0.5 text-[13px] text-muted">{description}</p>}
           </div>
-          <button type="button" onClick={onClose} aria-label="Close dialog" className="-m-1 rounded-lg p-1.5 text-subtle hover:bg-gray-100 hover:text-ink">
+          <button type="button" onClick={onClose} aria-label={tr("Close dialog")} className="-m-1 rounded-lg p-1.5 text-subtle hover:bg-gray-100 hover:text-ink">
             <X className="size-5" />
           </button>
         </div>

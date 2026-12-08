@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react'
 import { Check, ChevronDown, X } from 'lucide-react'
 import { cn } from '../lib/utils'
+import { tr } from '../lib/locale'
 
 interface MultiSelectProps {
   id?: string
@@ -75,10 +76,10 @@ export function MultiSelect({ id, options, value, onChange, onBlur, placeholder 
         {value.length === 0 && <span className="text-subtle">{placeholder}</span>}
         {value.map((v) => (
           <span key={v} className="inline-flex items-center gap-1 rounded-md bg-brand-50 py-1 pr-1 pl-2 text-xs font-semibold text-brand-700 ring-1 ring-brand-100">
-            {v}
+            {tr(v)}
             <button
               type="button"
-              aria-label={`Remove ${v}`}
+              aria-label={tr('Remove {name}', { name: tr(v) })}
               onClick={(e) => {
                 e.stopPropagation()
                 toggle(v)
@@ -110,7 +111,7 @@ export function MultiSelect({ id, options, value, onChange, onBlur, placeholder 
                   selected ? 'font-semibold text-brand-700' : 'text-ink-soft',
                 )}
               >
-                {option}
+                {tr(option)}
                 {selected && <Check className="size-4 text-brand-600" aria-hidden />}
               </li>
             )

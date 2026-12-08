@@ -1,3 +1,4 @@
+import { intlLocale, localDigits, localTimeText, tr } from '../lib/locale'
 import { useEffect, useMemo, useState } from 'react'
 import { CheckCheck, CircleCheck, Clock, Save, UserCheck, Users, UserX } from 'lucide-react'
 import { Avatar, Button, Card, EmptyState, PageHeader, SearchInput, Select, StatCard } from '../components/ui'
@@ -72,71 +73,71 @@ export default function Attendance() {
     if (notifyAbsent && absentees.length) {
       try {
         sendSms({
-          title: 'Absent alert',
+          title: tr("Absent alert"),
           audience: `${absentees.length} guardian(s) · ${parseISODate(date).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}`,
           message: ABSENT_MESSAGE,
           recipients: absentees.length,
           credits: smsCredits(ABSENT_MESSAGE, absentees.length),
         })
-        smsNote = ` SMS sent to ${absentees.length} guardian(s).`
+        smsNote = ' ' + tr('SMS sent to {n} guardian(s).', { n: absentees.length })
       } catch (error) {
         if (error instanceof InsufficientCreditsError) smsNote = ' SMS not sent: not enough credits.'
         else throw error
       }
     }
     setSaving(false)
-    toast({ tone: 'success', title: 'Attendance saved', description: `${tally.present + tally.late} of ${roster.length} present.${smsNote}` })
+    toast({ tone: 'success', title: tr("Attendance saved"), description: tr('{present} of {total} present.', { present: tally.present + tally.late, total: roster.length }) + smsNote })
   }
 
   return (
     <>
       <PageHeader
-        title="Student Attendance"
-        description="Mark daily attendance by class. Guardians of absent students can be notified instantly."
-        actions={<Button icon={Save} loading={saving} disabled={!isDirty} onClick={save}>{alreadySaved ? 'Update attendance' : 'Save attendance'}</Button>}
+        title={tr("Student Attendance")}
+        description={tr("Mark daily attendance by class. Guardians of absent students can be notified instantly.")}
+        actions={<Button icon={Save} loading={saving} disabled={!isDirty} onClick={save}>{alreadySaved ? tr("Update attendance") : tr("Save attendance")}</Button>}
       />
 
       <div className="grid grid-cols-2 gap-3 sm:gap-5 xl:grid-cols-4">
-        <StatCard label="Present" value={String(tally.present)} icon={UserCheck} tone="green" />
-        <StatCard label="Late" value={String(tally.late)} icon={Clock} tone="amber" />
-        <StatCard label="Absent" value={String(tally.absent)} icon={UserX} tone="rose" />
-        <StatCard label="Not marked" value={String(tally.unmarked)} icon={CheckCheck} tone="sky" />
+        <StatCard label={tr("Present")} value={String(tally.present)} icon={UserCheck} tone="green" />
+        <StatCard label={tr("Late")} value={String(tally.late)} icon={Clock} tone="amber" />
+        <StatCard label={tr("Absent")} value={String(tally.absent)} icon={UserX} tone="rose" />
+        <StatCard label={tr("Not marked")} value={String(tally.unmarked)} icon={CheckCheck} tone="sky" />
       </div>
 
       <Card className="mt-6 overflow-hidden">
         <div className="flex flex-col gap-3 border-b border-line p-4 lg:flex-row lg:items-center">
           <div className="grid grid-cols-2 gap-3 lg:w-96">
-            <Select value={className} onChange={(e) => setClassName(e.target.value)} aria-label="Class" className="h-10">
-              <option value="">All classes</option>{CLASSES.map((c) => <option key={c}>{c}</option>)}
+            <Select value={className} onChange={(e) => setClassName(e.target.value)} aria-label={tr("Class")} className="h-10">
+              <option value="">{tr("All classes")}</option>{CLASSES.map((c) => <option key={c} value={c}>{tr(c)}</option>)}
             </Select>
-            <input type="date" value={date} max={todayISO()} onChange={(e) => e.target.value && setDate(e.target.value)} aria-label="Date" className="input h-10" />
+            <input type="date" value={date} max={todayISO()} onChange={(e) => e.target.value && setDate(e.target.value)} aria-label={tr("Date")} className="input h-10" />
           </div>
-          <SearchInput value={query} onChange={setQuery} placeholder="Find a student…" />
+          <SearchInput value={query} onChange={setQuery} placeholder={tr("Find a student…")} />
           <div className="flex gap-2 lg:ml-auto">
-            <Button size="sm" variant="secondary" icon={CheckCheck} onClick={() => markAll('present')} disabled={!visible.length}>Mark all present</Button>
-            <Button size="sm" variant="ghost" onClick={() => setMarks(savedForDate)} disabled={!isDirty}>Undo changes</Button>
+            <Button size="sm" variant="secondary" icon={CheckCheck} onClick={() => markAll('present')} disabled={!visible.length}>{tr("Mark all present")}</Button>
+            <Button size="sm" variant="ghost" onClick={() => setMarks(savedForDate)} disabled={!isDirty}>{tr("Undo changes")}</Button>
           </div>
         </div>
 
         {alreadySaved && (
           <p className="flex items-center gap-2 border-b border-line bg-emerald-50/60 px-5 py-2.5 text-[13px] text-emerald-700">
-            <CircleCheck className="size-4" /> Attendance for this day is already saved. Changes will update it.
+            <CircleCheck className="size-4" /> {tr("Attendance for this day is already saved. Changes will update it.")}
           </p>
         )}
 
         {visible.length === 0 ? (
-          <EmptyState icon={Users} title="No students" body={roster.length ? 'No one matches your search.' : 'There are no active students in this class.'} />
+          <EmptyState icon={Users} title={tr("No students")} body={roster.length ? tr("No one matches your search.") : tr("There are no active students in this class.")} />
         ) : (
           <ul className="divide-y divide-line">
             {visible.map(({ student: s, attendance: pct }, i) => (
               <li key={s.id} className="flex flex-wrap items-center gap-3 px-4 py-3 transition hover:bg-gray-50/60 sm:px-5">
-                <span className="w-6 text-xs font-semibold text-subtle tabular-nums">{String(i + 1).padStart(2, '0')}</span>
+                <span className="w-6 text-xs font-semibold text-subtle tabular-nums">{localDigits(String(i + 1).padStart(2, '0'))}</span>
                 <Avatar name={s.name} src={s.photo} size="sm" />
                 <div className="min-w-0 flex-1">
                   <p className="text-sm font-semibold">{s.name}</p>
-                  <p className="text-xs text-muted">{s.className} · {s.classTime} · {pct === null ? 'new student' : `${pct}% overall`}</p>
+                  <p className="text-xs text-muted">{tr(s.className)} · {localTimeText(s.classTime)} · {pct === null ? tr("new student") : tr('{n}% overall', { n: pct })}</p>
                 </div>
-                <div role="radiogroup" aria-label={`Attendance for ${s.name}`} className="flex gap-1.5">
+                <div role="radiogroup" aria-label={tr('Attendance for {name}', { name: s.name })} className="flex gap-1.5">
                   {MARKS.map((m) => (
                     <button
                       key={m.value}
@@ -146,7 +147,7 @@ export default function Attendance() {
                       onClick={() => setMarks((all) => ({ ...all, [s.id]: m.value }))}
                       className={cn('h-8 rounded-lg border px-3 text-xs font-semibold transition', marks[s.id] === m.value ? m.active : 'border-line bg-white text-muted hover:bg-gray-50 hover:text-ink')}
                     >
-                      {m.label}
+                      {tr(m.label)}
                     </button>
                   ))}
                 </div>
@@ -158,9 +159,9 @@ export default function Attendance() {
         <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line bg-gray-50/60 px-5 py-3.5">
           <label className="inline-flex cursor-pointer items-center gap-2 text-[13px] text-ink-soft">
             <input type="checkbox" checked={notifyAbsent} onChange={(e) => setNotifyAbsent(e.target.checked)} className="size-4 accent-brand-600" />
-            Send SMS to guardians of absent students (1 credit each)
+            {tr("Send SMS to guardians of absent students (1 credit each)")}
           </label>
-          <span className="text-xs text-muted">{roster.length} students · {parseISODate(date).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })}</span>
+          <span className="text-xs text-muted">{tr('{n} students', { n: roster.length })} · {parseISODate(date).toLocaleDateString(intlLocale(), { weekday: 'long', day: 'numeric', month: 'long' })}</span>
         </div>
       </Card>
     </>

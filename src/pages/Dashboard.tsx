@@ -1,3 +1,4 @@
+import { formatCount, tr } from '../lib/locale'
 import { useMemo } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import {
@@ -22,7 +23,7 @@ const QUICK_ACTIONS = [
   { label: 'Go live', to: '/live-class', icon: MonitorPlay, tone: 'bg-violet-50 text-violet-600' },
 ]
 
-const compactTaka = (v: number) => (v === 0 ? '৳0' : v >= 100000 ? `৳${(v / 100000).toFixed(1).replace(/\.0$/, '')}L` : `৳${Math.round(v / 1000)}k`)
+const compactTaka = (v: number) => (v === 0 ? '৳' + formatCount(0) : v >= 100000 ? tr('৳{n}L', { n: Math.round(v / 10000) / 10 }) : tr('৳{n}k', { n: Math.round(v / 1000) }))
 // Two series, validated for colour-vision deficiency (adjacent CVD ΔE 32).
 const INCOME_COLOR = '#4f46e5'
 const EXPENSE_COLOR = '#e8590c'
@@ -54,19 +55,19 @@ export default function Dashboard() {
   const withAttendance = active.flatMap((r) => (r.attendance === null ? [] : [r.attendance]))
   const avgAttendance = withAttendance.length ? Math.round(withAttendance.reduce((s, a) => s + a, 0) / withAttendance.length) : 0
 
-  const byClass = CLASSES.map((c) => ({ name: c, value: active.filter((r) => r.student.className === c).length })).filter((c) => c.value > 0)
+  const byClass = CLASSES.map((c) => ({ name: tr(c), value: active.filter((r) => r.student.className === c).length })).filter((c) => c.value > 0)
   const recent = [...rows].sort((a, b) => b.student.admissionDate.localeCompare(a.student.admissionDate)).slice(0, 5)
   const upcomingExams = exams.filter((e) => e.date >= today).sort((a, b) => a.date.localeCompare(b.date)).slice(0, 3)
   const upcomingLive = live.filter((l) => l.status !== 'ended').sort((a, b) => a.startsAt.localeCompare(b.startsAt)).slice(0, 2)
   const greeting = (() => {
     const h = new Date().getHours()
-    return h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening'
+    return tr(h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening')
   })()
 
   const alerts = [
-    dueCount > 0 && { text: `${dueCount} students haven’t paid this month (${formatTaka(outstanding)})`, to: '/fee', action: 'Collect' },
-    smsBalance < 500 && { text: `SMS balance is low: ${smsBalance} credits left`, to: '/sms-buy', action: 'Top up' },
-    todayMarks.length === 0 && { text: 'Today’s attendance hasn’t been taken yet', to: '/attendance', action: 'Take now' },
+    dueCount > 0 && { text: tr('{n} students haven’t paid this month ({amount})', { n: dueCount, amount: formatTaka(outstanding) }), to: '/fee', action: tr("Collect") },
+    smsBalance < 500 && { text: tr('SMS balance is low: {n} credits left', { n: smsBalance }), to: '/sms-buy', action: tr("Top up") },
+    todayMarks.length === 0 && { text: tr("Today’s attendance hasn’t been taken yet"), to: '/attendance', action: tr("Take now") },
   ].filter(Boolean) as { text: string; to: string; action: string }[]
 
   return (
@@ -74,10 +75,10 @@ export default function Dashboard() {
       <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
         <div>
           <p className="text-sm font-medium text-brand-600">{greeting}, {settings.adminName.split(' ')[0]} 👋</p>
-          <h1 className="mt-1 text-2xl font-bold tracking-tight">Here’s how your coaching center is doing</h1>
+          <h1 className="mt-1 text-2xl font-bold tracking-tight">{tr("Here’s how your coaching center is doing")}</h1>
           <p className="mt-1 text-sm text-muted">{formatMonth(thisMonth)} · {settings.branch}</p>
         </div>
-        <Button icon={Plus} onClick={() => navigate('/admission')}>New Admission</Button>
+        <Button icon={Plus} onClick={() => navigate('/admission')}>{tr("New Admission")}</Button>
       </div>
 
       {alerts.length > 0 && (
@@ -92,14 +93,14 @@ export default function Dashboard() {
       )}
 
       <div className="grid grid-cols-2 gap-3 sm:gap-5 xl:grid-cols-4">
-        <StatCard label="Active students" value={formatNumber(active.length)} icon={Users} hint={`${newThisMonth} new this month`} />
-        <StatCard label="Income this month" value={formatTaka(income)} icon={Wallet} delta={percentChange(income, incomeLast)} hint="vs last month" tone="green" />
-        <StatCard label="Outstanding tuition" value={formatTaka(outstanding)} icon={AlertTriangle} hint={`${dueCount} students`} tone="amber" />
+        <StatCard label={tr("Active students")} value={formatNumber(active.length)} icon={Users} hint={tr('{n} new this month', { n: newThisMonth })} />
+        <StatCard label={tr("Income this month")} value={formatTaka(income)} icon={Wallet} delta={percentChange(income, incomeLast)} hint={tr("vs last month")} tone="green" />
+        <StatCard label={tr("Outstanding tuition")} value={formatTaka(outstanding)} icon={AlertTriangle} hint={tr('{n} students', { n: dueCount })} tone="amber" />
         <StatCard
-          label="Attendance"
-          value={todayMarks.length ? `${Math.round((todayPresent / todayMarks.length) * 100)}%` : `${avgAttendance}%`}
+          label={tr("Attendance")}
+          value={`${formatCount(todayMarks.length ? Math.round((todayPresent / todayMarks.length) * 100) : avgAttendance)}%`}
           icon={ClipboardCheck}
-          hint={todayMarks.length ? `Today · ${todayPresent}/${todayMarks.length} present` : 'Average · not taken today'}
+          hint={todayMarks.length ? tr('Today · {present}/{total} present', { present: todayPresent, total: todayMarks.length }) : tr("Average · not taken today")}
           tone="sky"
         />
       </div>
@@ -107,12 +108,12 @@ export default function Dashboard() {
       <div className="mt-6 grid grid-cols-1 gap-6 xl:grid-cols-3">
         <Card className="xl:col-span-2">
           <CardHeader
-            title="Income vs expense"
-            description="Last 8 months"
+            title={tr("Income vs expense")}
+            description={tr("Last 8 months")}
             action={
               <div className="flex items-center gap-4 text-xs font-medium text-muted">
-                <span className="inline-flex items-center gap-1.5"><span className="h-0.5 w-3.5 rounded-full" style={{ background: INCOME_COLOR }} />Income</span>
-                <span className="inline-flex items-center gap-1.5"><span className="h-0.5 w-3.5 rounded-full" style={{ background: EXPENSE_COLOR }} />Expense</span>
+                <span className="inline-flex items-center gap-1.5"><span className="h-0.5 w-3.5 rounded-full" style={{ background: INCOME_COLOR }} />{tr("Income")}</span>
+                <span className="inline-flex items-center gap-1.5"><span className="h-0.5 w-3.5 rounded-full" style={{ background: EXPENSE_COLOR }} />{tr("Expense")}</span>
               </div>
             }
           />
@@ -120,10 +121,10 @@ export default function Dashboard() {
             <LineChart
               data={series}
               series={[
-                { key: 'income', name: 'Income', color: INCOME_COLOR, area: true },
-                { key: 'expense', name: 'Expense', color: EXPENSE_COLOR },
+                { key: 'income', name: tr('Income'), color: INCOME_COLOR, area: true },
+                { key: 'expense', name: tr('Expense'), color: EXPENSE_COLOR },
               ]}
-              label="Income and expense by month, last 8 months"
+              label={tr("Income and expense by month, last 8 months")}
               formatValue={formatTaka}
               formatAxis={compactTaka}
             />
@@ -131,13 +132,13 @@ export default function Dashboard() {
         </Card>
 
         <Card>
-          <CardHeader title="Students by class" description={`${formatNumber(active.length)} active`} />
+          <CardHeader title={tr("Students by class")} description={tr('{n} active', { n: active.length })} />
           {byClass.length === 0 ? (
-            <EmptyState icon={Users} title="No students yet" body="Admitted students appear here." />
+            <EmptyState icon={Users} title={tr("No students yet")} body={tr("Admitted students appear here.")} />
           ) : (
             <>
               <div className="px-5 pt-1 pb-5">
-                <RankedBars items={byClass} color={INCOME_COLOR} label="Active students by class" unit="students" />
+                <RankedBars items={byClass} color={INCOME_COLOR} label={tr("Active students by class")} unit={tr("students")} />
               </div>
             </>
           )}
@@ -146,10 +147,10 @@ export default function Dashboard() {
 
       <div className="mt-6 grid grid-cols-1 gap-6 xl:grid-cols-3">
         <Card className="overflow-hidden xl:col-span-2">
-          <CardHeader title="Recent admissions" description="Latest students added to the system" action={<Link to="/students" className="text-[13px] font-semibold text-brand-600 hover:underline">View all</Link>} />
-          <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Table">
+          <CardHeader title={tr("Recent admissions")} description={tr("Latest students added to the system")} action={<Link to="/students" className="text-[13px] font-semibold text-brand-600 hover:underline">{tr("View all")}</Link>} />
+          <div className="overflow-x-auto" tabIndex={0} role="region" aria-label={tr("Table")}>
             <table className="table-base table-stack">
-              <thead><tr><th>Student</th><th>Class</th><th>Admitted</th><th>Monthly fee</th><th>This month</th></tr></thead>
+              <thead><tr><th>{tr("Student")}</th><th>{tr("Class")}</th><th>{tr("Admitted")}</th><th>{tr("Monthly fee")}</th><th>{tr("This month")}</th></tr></thead>
               <tbody>
                 {recent.map(({ student: s, status }) => (
                   <tr key={s.id} className="cursor-pointer" onClick={() => navigate(`/students?q=${encodeURIComponent(s.id)}`)}>
@@ -159,10 +160,10 @@ export default function Dashboard() {
                         <div><p className="font-semibold text-ink">{s.name}</p><p className="text-xs text-muted">{s.id}</p></div>
                       </div>
                     </td>
-                    <td data-label="Class" className="text-ink-soft">{s.className}</td>
-                    <td data-label="Admitted" className="text-muted">{formatDate(s.admissionDate)}</td>
-                    <td data-label="Monthly fee" className="font-semibold tabular-nums">{formatTaka(s.monthlyFee)}</td>
-                    <td data-label="This month"><Badge tone={FEE_STATUS_META[status].tone} dot>{FEE_STATUS_META[status].label}</Badge></td>
+                    <td data-label={tr("Class")} className="text-ink-soft">{tr(s.className)}</td>
+                    <td data-label={tr("Admitted")} className="text-muted">{formatDate(s.admissionDate)}</td>
+                    <td data-label={tr("Monthly fee")} className="font-semibold tabular-nums">{formatTaka(s.monthlyFee)}</td>
+                    <td data-label={tr("This month")}><Badge tone={FEE_STATUS_META[status].tone} dot>{tr(FEE_STATUS_META[status].label)}</Badge></td>
                   </tr>
                 ))}
               </tbody>
@@ -172,29 +173,29 @@ export default function Dashboard() {
 
         <div className="space-y-6">
           <Card>
-            <CardHeader title="Quick actions" />
+            <CardHeader title={tr("Quick actions")} />
             <div className="grid grid-cols-3 gap-2 px-4 pb-5">
               {QUICK_ACTIONS.map(({ label, to, icon: Icon, tone }) => (
                 <Link key={label} to={to} className="group flex flex-col items-center gap-2 rounded-xl p-3 text-center transition hover:bg-gray-50">
                   <span className={`grid size-11 place-items-center rounded-xl transition group-hover:scale-105 ${tone}`}><Icon className="size-5" /></span>
-                  <span className="text-xs leading-tight font-medium text-ink-soft">{label}</span>
+                  <span className="text-xs leading-tight font-medium text-ink-soft">{tr(label)}</span>
                 </Link>
               ))}
             </div>
           </Card>
 
           <Card>
-            <CardHeader title="Coming up" />
+            <CardHeader title={tr("Coming up")} />
             {upcomingLive.length + upcomingExams.length === 0 ? (
-              <p className="px-5 pb-5 text-[13px] text-muted">Nothing scheduled.</p>
+              <p className="px-5 pb-5 text-[13px] text-muted">{tr("Nothing scheduled.")}</p>
             ) : (
               <ul className="space-y-1 px-3 pb-4">
                 {upcomingLive.map((l) => (
                   <li key={l.id}>
                     <Link to="/live-class" className="flex items-center gap-3 rounded-xl px-2 py-2.5 hover:bg-gray-50">
                       <span className="grid size-10 place-items-center rounded-xl bg-violet-50 text-violet-600"><MonitorPlay className="size-4.5" /></span>
-                      <div className="min-w-0 flex-1"><p className="truncate text-[13px] font-semibold">{l.title}</p><p className="text-xs text-muted">{l.status === 'live' ? 'Happening now' : formatDateTime(l.startsAt)}</p></div>
-                      {l.status === 'live' && <Badge tone="red" dot>Live</Badge>}
+                      <div className="min-w-0 flex-1"><p className="truncate text-[13px] font-semibold">{l.title}</p><p className="text-xs text-muted">{l.status === 'live' ? tr("Happening now") : formatDateTime(l.startsAt)}</p></div>
+                      {l.status === 'live' && <Badge tone="red" dot>{tr("Live")}</Badge>}
                     </Link>
                   </li>
                 ))}
@@ -202,7 +203,7 @@ export default function Dashboard() {
                   <li key={e.id}>
                     <Link to="/exams" className="flex items-center gap-3 rounded-xl px-2 py-2.5 hover:bg-gray-50">
                       <span className="grid size-10 place-items-center rounded-xl bg-amber-50 text-amber-700"><ClipboardCheck className="size-4.5" /></span>
-                      <div className="min-w-0 flex-1"><p className="truncate text-[13px] font-semibold">{e.name}</p><p className="text-xs text-muted">{e.date === today ? 'Today' : formatDate(e.date)} · {formatTime24(e.time)} · {e.className}</p></div>
+                      <div className="min-w-0 flex-1"><p className="truncate text-[13px] font-semibold">{e.name}</p><p className="text-xs text-muted">{e.date === today ? tr("Today") : formatDate(e.date)} · {formatTime24(e.time)} · {tr(e.className)}</p></div>
                     </Link>
                   </li>
                 ))}

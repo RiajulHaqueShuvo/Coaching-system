@@ -1,7 +1,9 @@
-import { lazy, Suspense, type ComponentType } from 'react'
-import { Route, Routes } from 'react-router-dom'
+import { lazy, Suspense, type ComponentType, type ReactNode } from 'react'
+import { Route, Routes, useLocation } from 'react-router-dom'
 import AppLayout from './layouts/AppLayout'
 import NotFound from './pages/NotFound'
+import { ErrorBoundary } from './components/ErrorBoundary'
+import { tr } from './lib/locale'
 
 // Each screen is its own chunk so the first load only ships what the admin opens.
 const Dashboard = lazy(() => import('./pages/Dashboard'))
@@ -40,7 +42,7 @@ const ROUTES: { path: string; Component: ComponentType }[] = [
 
 function PageSkeleton() {
   return (
-    <div className="animate-pulse space-y-6" aria-busy="true" aria-label="Loading page">
+    <div className="animate-pulse space-y-6" aria-busy="true" aria-label={tr("Loading page")}>
       <div className="h-3 w-32 rounded bg-gray-200" />
       <div className="h-7 w-64 rounded bg-gray-200" />
       <div className="grid grid-cols-2 gap-3 sm:gap-5 xl:grid-cols-4">
@@ -51,13 +53,25 @@ function PageSkeleton() {
   )
 }
 
+/** Dev and test only: a page that always throws, to check the crash screen. */
+function CrashTest(): ReactNode {
+  throw new Error('Crash test page')
+}
+
+/** Keyed by path, so moving to another page clears a crash on the previous one. */
+function PageBoundary({ children }: { children: ReactNode }) {
+  const { pathname } = useLocation()
+  return <ErrorBoundary key={pathname} scope="page">{children}</ErrorBoundary>
+}
+
 export default function App() {
   return (
     <Routes>
       <Route element={<AppLayout />}>
         {ROUTES.map(({ path, Component }) => (
-          <Route key={path} path={path} element={<Suspense fallback={<PageSkeleton />}><Component /></Suspense>} />
+          <Route key={path} path={path} element={<PageBoundary><Suspense fallback={<PageSkeleton />}><Component /></Suspense></PageBoundary>} />
         ))}
+        {import.meta.env.DEV && <Route path="/__crash" element={<PageBoundary><CrashTest /></PageBoundary>} />}
         <Route path="*" element={<NotFound />} />
       </Route>
     </Routes>

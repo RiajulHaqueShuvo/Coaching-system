@@ -1,3 +1,4 @@
+import { formatCount, intlLocale } from '../lib/locale'
 import { monthKey, parseISODate, todayISO } from '../lib/dates'
 import type { AttendanceMark, Database, FeeStatus, Student, Transaction } from './types'
 
@@ -47,7 +48,7 @@ export function attendancePercent(student: Student, attendance: Database['attend
 
 /** "87%", or an em dash when there is no attendance yet. */
 export function formatAttendance(pct: number | null): string {
-  return pct === null ? '—' : `${pct}%`
+  return pct === null ? '—' : `${formatCount(pct)}%`
 }
 
 export function sumByMonth(transactions: Transaction[], kind: Transaction['kind'], month: string): number {
@@ -62,7 +63,7 @@ export function monthlySeries(transactions: Transaction[], count = 8) {
     const key = monthKey(d)
     return {
       key,
-      label: d.toLocaleDateString('en-GB', { month: 'short' }),
+      label: d.toLocaleDateString(intlLocale(), { month: 'short' }),
       income: sumByMonth(transactions, 'income', key),
       expense: sumByMonth(transactions, 'expense', key),
     }
