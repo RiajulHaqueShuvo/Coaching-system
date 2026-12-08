@@ -44,3 +44,25 @@ test('a crashing page shows the recovery screen and the rest of the app keeps wo
   await page.getByRole('link', { name: 'Student Management' }).click()
   await expect(page.locator('main h1')).toHaveText('Student Management')
 })
+
+test("the site is served with the live security headers, and printing still works under them", async ({ page }) => {
+  const response = await page.goto('/income')
+  const headers = response!.headers()
+  expect(headers['content-security-policy']).toContain("script-src 'self'")
+  expect(headers['content-security-policy']).toContain("frame-ancestors 'none'")
+  expect(headers['x-frame-options']).toBe('DENY')
+  expect(headers['x-content-type-options']).toBe('nosniff')
+  expect(headers['strict-transport-security']).toContain('max-age=')
+
+  // Printing builds the receipt in a hidden frame, with its own fonts and styles: the policy must allow it.
+  // The app removes its hidden print frame a second after printing; keep it so the test can read it.
+  await page.evaluate(() => {
+    const remove = Element.prototype.remove
+    Element.prototype.remove = function (this: Element) { if (!(this instanceof HTMLIFrameElement)) remove.call(this) }
+  })
+  await page.getByRole('button', { name: 'Print receipt' }).first().click()
+  const receipt = page.frameLocator('iframe').first()
+  await expect(receipt.locator('body')).toContainText('Money Receipt')
+  await expect(receipt.locator('body')).toContainText('Received by')
+  // The shared fixture then fails the test if the policy blocked anything along the way.
+})

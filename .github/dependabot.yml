@@ -1,0 +1,19 @@
+# Weekly pull requests for package updates, so security fixes don't wait for someone to notice.
+# Each update runs the full CI (typecheck, unit, database and browser tests) before it can be merged.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      timezone: Asia/Dhaka
+    open-pull-requests-limit: 5
+    groups:
+      # Small updates arrive as one pull request; major versions come one at a time.
+      minor-and-patch:
+        update-types: [minor, patch]
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly

@@ -11,7 +11,7 @@ then the Pro plan (about $25/month) once real centers use it.
 | Step | State |
 |---|---|
 | 1. Database design: tables, security rules, money functions | ✅ Done: `supabase/migrations/` |
-| 2. Tests proving the rules | ✅ Done: 42 tests in `supabase/tests/`, run with `npm test` |
+| 2. Tests proving the rules | ✅ Done: 50 tests in `supabase/tests/`, run with `npm test` |
 | 3. Supabase project (needs you, see below) | ⏳ Waiting |
 | 4. Sign-up, sign-in and staff invite screens | Next |
 | 5. Switch the app from browser storage to the database | Next |

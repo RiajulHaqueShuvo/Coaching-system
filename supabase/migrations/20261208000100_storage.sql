@@ -4,10 +4,12 @@
 -- the same rules as the tables apply: members of that center can view, only the right roles can
 -- upload or delete, and nothing can be added once the plan has expired.
 
-insert into storage.buckets (id, name, public) values
-  ('student-photos', 'student-photos', false),
-  ('recordings', 'recordings', false)
-on conflict (id) do nothing;
+-- The storage server itself refuses wrong file types and oversized files, whatever the app does.
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types) values
+  ('student-photos', 'student-photos', false, 2 * 1024 * 1024, '{image/jpeg,image/png}'),
+  ('recordings', 'recordings', false, 1024 * 1024 * 1024, '{video/mp4,video/webm,video/quicktime}')
+on conflict (id) do update set public = excluded.public, file_size_limit = excluded.file_size_limit,
+  allowed_mime_types = excluded.allowed_mime_types;
 
 -- The center a file belongs to: the first folder of its path, or null if that isn't a center ID.
 create function app.file_center(p_name text) returns uuid

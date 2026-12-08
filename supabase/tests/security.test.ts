@@ -508,3 +508,96 @@ describe('student photos and recordings', () => {
     expect(await uploadFails('student-photos', `${a.centerId}/late.jpg`)).toMatch(/row-level security/)
   })
 })
+
+describe('nothing is left open by accident', () => {
+  it('every table has row-level security, and signed-out visitors reach no table or function', async () => {
+    await t.asAdmin()
+    expect(await t.rows(`select c.relname from pg_class c join pg_namespace n on n.oid = c.relnamespace
+      where n.nspname = 'public' and c.relkind = 'r' and not c.relrowsecurity`)).toEqual([])
+    expect(await t.rows(`select c.relname from pg_class c join pg_namespace n on n.oid = c.relnamespace
+      where n.nspname = 'public' and c.relkind in ('r', 'v', 'm')
+        and has_table_privilege('anon', c.oid, 'select, insert, update, delete')`)).toEqual([])
+    expect(await t.rows(`select p.proname from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+      where n.nspname in ('public', 'app') and has_function_privilege('anon', p.oid, 'execute')`)).toEqual([])
+    expect((await t.rows<{ ok: boolean }>(`select has_schema_privilege('anon', 'app', 'usage') as ok`))[0].ok).toBe(false)
+  })
+
+  it('a table or function added later starts closed, even though Supabase opens new ones by default', async () => {
+    await t.asAdmin()
+    await t.rows('create table public.added_later (id int)')
+    await t.rows('create function public.added_later_fn() returns int language sql as $$ select 1 $$')
+    const [access] = await t.rows(`select
+      has_table_privilege('anon', 'public.added_later', 'select') as anon_table,
+      has_table_privilege('authenticated', 'public.added_later', 'select') as signed_in_table,
+      has_function_privilege('anon', 'public.added_later_fn()', 'execute') as anon_fn`)
+    await t.rows('drop function public.added_later_fn()')
+    await t.rows('drop table public.added_later')
+    expect(access).toEqual({ anon_table: false, signed_in_table: false, anon_fn: false })
+  })
+})
+
+describe('input limits', () => {
+  it('refuses oversized text', async () => {
+    const student = await admit(t, a.owner, a.centerId)
+    await t.as(a.accountant)
+    expect(await t.failure('update students set school = $1 where id = $2', ['x'.repeat(10_000), student.id])).toMatch(/check constraint/)
+    expect(await t.failure('update students set subjects = $1 where id = $2', [Array.from({ length: 50 }, (_, i) => `S${i}`), student.id])).toMatch(/check constraint/)
+    expect(await t.failure('select public.admit_student($1, $2::jsonb)', [a.centerId, JSON.stringify({ name: 'Long Address', class_name: 'Class 9', present_address: 'x'.repeat(5000) })])).toMatch(/check constraint/)
+    await t.as(a.teacher)
+    expect(await t.failure(`insert into notices (center_id, title, body, audience) values ($1, 'x', 'y', $2)`, [a.centerId, 'x'.repeat(1000)])).toMatch(/check constraint/)
+  })
+
+  it('limits invitations to 20 a day per center', async () => {
+    await t.as(a.owner)
+    // Two were sent when the test center was set up.
+    for (let i = 0; i < 18; i += 1) await t.rows(`select public.invite_staff($1, $2, 'teacher')`, [a.centerId, `bulk${i}@example.test`])
+    expect(await t.failure(`select public.invite_staff($1, 'one-more@example.test', 'teacher')`, [a.centerId])).toMatch(/too_many_invitations/)
+  })
+
+  it('the storage server only accepts the right file types and sizes', async () => {
+    await t.asAdmin()
+    expect(await t.rows('select id, public, file_size_limit, allowed_mime_types from storage.buckets order by id')).toEqual([
+      { id: 'recordings', public: false, file_size_limit: 1024 * 1024 * 1024, allowed_mime_types: ['video/mp4', 'video/webm', 'video/quicktime'] },
+      { id: 'student-photos', public: false, file_size_limit: 2 * 1024 * 1024, allowed_mime_types: ['image/jpeg', 'image/png'] },
+    ])
+  })
+})
+
+describe('audit trail', () => {
+  it('records changed exam marks, with the old and new mark and who changed them', async () => {
+    const student = await admit(t, a.owner, a.centerId)
+    await t.as(a.teacher)
+    const [exam] = await t.rows<{ id: string }>(
+      `insert into exams (center_id, name, class_name, subject, date, total_marks, pass_marks) values ($1, 'Weekly', 'Class 9', 'Math', app.today(), 50, 17) returning id`, [a.centerId])
+    await t.rows('insert into exam_results (center_id, exam_id, student_id, marks) values ($1, $2, $3, 20)', [a.centerId, exam.id, student.id])
+    await t.rows('update exam_results set marks = 45 where exam_id = $1', [exam.id])
+    await t.as(a.owner)
+    const trail = await t.rows<{ action: string; actor: string; old_marks: number | null; new_marks: number }>(
+      `select action, actor, (old_row ->> 'marks')::int as old_marks, (new_row ->> 'marks')::int as new_marks
+       from audit_log where table_name = 'exam_results' and center_id = $1 order by id`, [a.centerId])
+    expect(trail).toEqual([
+      { action: 'insert', actor: a.teacher.id, old_marks: null, new_marks: 20 },
+      { action: 'update', actor: a.teacher.id, old_marks: 20, new_marks: 45 },
+    ])
+  })
+
+  it('records center settings changes, but not every admission or SMS counter tick', async () => {
+    await admit(t, a.owner, a.centerId)
+    await t.as(a.owner)
+    await t.rows(`update centers set name = 'Alpha Coaching Center' where id = $1`, [a.centerId])
+    const rows = await t.rows<{ old_name: string; new_name: string }>(
+      `select old_row ->> 'name' as old_name, new_row ->> 'name' as new_name from audit_log where table_name = 'centers' and center_id = $1`, [a.centerId])
+    expect(rows).toEqual([{ old_name: 'Alpha Coaching', new_name: 'Alpha Coaching Center' }])
+  })
+
+  it('records invitations without their secret token', async () => {
+    await t.as(a.owner)
+    const rows = await t.rows<{ action: string; has_token: boolean; email: string }>(
+      `select action, (coalesce(new_row, old_row) ? 'token') as has_token, coalesce(new_row, old_row) ->> 'email' as email
+       from audit_log where table_name = 'invitations' and center_id = $1 order by id`, [a.centerId])
+    // Setting up the center invited an accountant and a teacher, who then accepted.
+    expect(rows.map((r) => r.action)).toEqual(['insert', 'update', 'insert', 'update'])
+    expect(rows.every((r) => !r.has_token)).toBe(true)
+    expect(rows[0].email).toBe(a.accountant.email)
+  })
+})

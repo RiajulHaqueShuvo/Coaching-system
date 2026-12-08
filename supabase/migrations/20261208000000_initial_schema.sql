@@ -345,18 +345,52 @@ create function app.audit() returns trigger
 language plpgsql security definer set search_path = '' as $$
 declare
   r jsonb := case when tg_op = 'DELETE' then to_jsonb(old) else to_jsonb(new) end;
+  v_center uuid := (case when tg_table_name = 'centers' then r ->> 'id' else r ->> 'center_id' end)::uuid;
+  v_row_id text := case
+    when tg_table_name = 'exam_results' then concat(r ->> 'exam_id', ':', r ->> 'student_id')
+    else coalesce(r ->> 'id', r ->> 'student_id', r ->> 'user_id', '') end;
 begin
   insert into public.audit_log (center_id, table_name, row_id, action, actor, old_row, new_row)
-  values ((r ->> 'center_id')::uuid, tg_table_name, coalesce(r ->> 'id', r ->> 'student_id', r ->> 'user_id', ''), lower(tg_op), auth.uid(),
-          case when tg_op <> 'INSERT' then to_jsonb(old) end,
-          case when tg_op <> 'DELETE' then to_jsonb(new) end);
+  values (v_center, tg_table_name, v_row_id, lower(tg_op), auth.uid(),
+          -- An invitation's token is a password for joining; it never goes into the log.
+          case when tg_op <> 'INSERT' then to_jsonb(old) - 'token' end,
+          case when tg_op <> 'DELETE' then to_jsonb(new) - 'token' end);
   return null; -- AFTER trigger: the return value is ignored
 end $$;
 
 create trigger audit_students after insert or update or delete on public.students for each row execute function app.audit();
 create trigger audit_student_private after insert or update or delete on public.student_private for each row execute function app.audit();
 create trigger audit_transactions after insert or update or delete on public.transactions for each row execute function app.audit();
+create trigger audit_exam_results after insert or update or delete on public.exam_results for each row execute function app.audit();
+create trigger audit_invitations after insert or update or delete on public.invitations for each row execute function app.audit();
+-- Center settings and billing, but not the counters that move on every admission or SMS
+-- (those are already traced by the students and SMS history).
+create trigger audit_centers after update on public.centers for each row
+  when ((old.name, old.branch, old.phone, old.address, old.fee_due_day, old.plan, old.billing_cycle, old.trial, old.paid_until)
+        is distinct from (new.name, new.branch, new.phone, new.address, new.fee_due_day, new.plan, new.billing_cycle, new.trial, new.paid_until))
+  execute function app.audit();
 create trigger audit_memberships after insert or update or delete on public.memberships for each row execute function app.audit();
+
+-- ───────────────────────────── Length limits ─────────────────────────────
+-- Every text a person can type has a sensible maximum, so nobody can fill the database
+-- with megabytes in one field.
+
+alter table public.invitations add constraint invitations_email_length check (char_length(email) <= 254);
+alter table public.students add constraint students_text_lengths check (
+  char_length(coalesce(photo_path, '')) <= 300 and char_length(class_time) <= 60 and char_length(school) <= 120
+  and char_length(religion) <= 30 and char_length(blood_group) <= 5 and char_length(present_address) <= 300
+  and char_length(permanent_address) <= 300 and char_length(guardian_name) <= 120 and char_length(referred_by) <= 120
+  and char_length(course) <= 120 and char_length(course_class) <= 60
+  and cardinality(subjects) <= 20 and char_length(array_to_string(subjects, '')) <= 600);
+alter table public.transactions add constraint transactions_text_lengths check (
+  char_length(ref) <= 40 and char_length(created_by_name) <= 80 and char_length(coalesce(void_reason, '')) <= 200);
+alter table public.exams add constraint exams_text_lengths check (
+  char_length(class_name) <= 60 and char_length(subject) <= 60 and char_length(time) <= 30 and char_length(type) <= 30);
+alter table public.notices add constraint notices_text_lengths check (char_length(audience) <= 120);
+alter table public.live_sessions add constraint live_text_lengths check (char_length(teacher) <= 120 and char_length(class_name) <= 60);
+alter table public.recordings add constraint recordings_text_lengths check (
+  char_length(teacher) <= 120 and char_length(class_name) <= 60 and char_length(coalesce(storage_path, '')) <= 300);
+alter table public.sms_campaigns add constraint sms_text_lengths check (char_length(title) <= 200 and char_length(audience) <= 200);
 
 -- ───────────────────────────── Integrity triggers ─────────────────────────────
 
@@ -760,6 +794,9 @@ declare v_token text;
 begin
   perform app.require_write(p_center, '{owner}');
   if p_role = 'owner' then raise exception 'not_allowed: a center has one owner'; end if;
+  if (select count(*) from public.invitations where center_id = p_center and created_at > now() - interval '1 day') >= 20 then
+    raise exception 'too_many_invitations: at most 20 a day';
+  end if;
   insert into public.invitations (center_id, email, role, invited_by) values (p_center, lower(trim(p_email)), p_role, auth.uid())
   returning token into v_token;
   return v_token;
@@ -813,3 +850,11 @@ revoke execute on all functions in schema public from public, anon;
 revoke execute on all functions in schema app from public, anon;
 grant execute on all functions in schema public to authenticated;
 grant execute on all functions in schema app to authenticated;
+
+-- Supabase opens every new table and function in public to signed-out visitors (anon) and
+-- signed-in users by default. Turn that off for everything this project creates from here on:
+-- a table added later stays closed until a migration opens it on purpose, with RLS.
+alter default privileges in schema public revoke all on tables from anon, authenticated;
+alter default privileges in schema public revoke all on sequences from anon, authenticated;
+alter default privileges in schema public revoke execute on functions from anon, authenticated;
+alter default privileges revoke execute on functions from public;

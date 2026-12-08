@@ -5,7 +5,23 @@ import { expect, test as base } from '@playwright/test'
  * dialogs, toasts, errors) may be missing from the Bangla dictionary. The app collects such text
  * in `window.__i18nMissing` in the e2e build, in English mode too.
  */
-export const test = base.extend<{ bnCoverage: void }>({
+export const test = base.extend<{ bnCoverage: void; cspClean: void }>({
+  /**
+   * The tests run with the live site's security headers. If the Content-Security-Policy blocks
+   * anything the app needs (a script, style, font or image), the browser logs it and the test fails.
+   */
+  cspClean: [
+    async ({ page }, use) => {
+      const blocked: string[] = []
+      page.on('console', (message) => {
+        if (/Content Security Policy|Refused to (load|apply|execute|connect|frame)/i.test(message.text())) blocked.push(message.text())
+      })
+      await use()
+      expect(blocked, 'the security policy blocked something the app uses (see security-headers.ts)').toEqual([])
+    },
+    { auto: true },
+  ],
+
   bnCoverage: [
     async ({ page }, use) => {
       await use()

@@ -4,8 +4,14 @@ import { getLang } from './locale'
 
 type Cell = string | number | boolean | null | undefined
 
-function escapeCsv(value: Cell): string {
-  const text = value == null ? '' : String(value)
+/**
+ * One CSV cell. Excel runs text starting with = + - @ (or a tab/return) as a formula, so a
+ * student named "=HYPERLINK(...)" could run something on the admin's computer. A leading
+ * apostrophe makes Excel show it as plain text. Numbers (amounts) are left alone.
+ */
+export function csvCell(value: Cell): string {
+  let text = value == null ? '' : String(value)
+  if (typeof value === 'string' && /^[=+\-@\t\r]/.test(text)) text = `'${text}`
   return /[",\n\r]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text
 }
 
@@ -23,7 +29,7 @@ export function downloadFile(filename: string, content: string, mime: string): v
 
 /** The BOM makes Excel read UTF-8 correctly, so Bangla text and ৳ survive. */
 export function downloadCsv(filename: string, headers: string[], rows: Cell[][]): void {
-  const lines = [headers, ...rows].map((r) => r.map(escapeCsv).join(','))
+  const lines = [headers, ...rows].map((r) => r.map(csvCell).join(','))
   downloadFile(filename, '﻿' + lines.join('\r\n'), 'text/csv;charset=utf-8')
 }
 

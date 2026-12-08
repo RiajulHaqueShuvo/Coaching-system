@@ -23,10 +23,15 @@ const SUPABASE_STUB = `
   grant usage on schema auth to authenticated, anon;
   grant execute on all functions in schema auth to authenticated, anon;
   grant usage on schema public to authenticated, anon;
+  -- Like Supabase: everything new in public is open to anon and authenticated unless a migration says otherwise.
+  alter default privileges in schema public grant all on tables to anon, authenticated;
+  alter default privileges in schema public grant all on sequences to anon, authenticated;
+  alter default privileges in schema public grant all on functions to anon, authenticated;
 
   -- Supabase Storage keeps file records in storage.objects, with RLS deciding access.
   create schema storage;
-  create table storage.buckets (id text primary key, name text not null, public boolean not null default false);
+  create table storage.buckets (id text primary key, name text not null, public boolean not null default false,
+    file_size_limit bigint, allowed_mime_types text[]);
   create table storage.objects (
     id uuid primary key default gen_random_uuid(),
     bucket_id text references storage.buckets,
