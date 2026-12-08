@@ -38,7 +38,7 @@ export function intlLocale(): string {
  * In development and end-to-end test builds, every string shown that has no Bangla yet is collected
  * in `window.__i18nMissing`, in either language, so English-mode tests catch untranslated popups too.
  */
-const trackMissing = Boolean(import.meta.env?.DEV || import.meta.env?.MODE === 'e2e')
+const trackMissing = Boolean(import.meta.env?.DEV || import.meta.env?.MODE?.startsWith('e2e'))
 const MISSING_KEY = 'edupilot.i18nMissing'
 const missing: Set<string> | undefined = trackMissing ? new Set(readMissing()) : undefined
 if (missing && typeof window !== 'undefined') (window as unknown as { __i18nMissing: Set<string> }).__i18nMissing = missing

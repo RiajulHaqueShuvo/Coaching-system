@@ -7,6 +7,10 @@ import { downloadFile } from '../lib/export'
 import { useToast } from '../lib/toast'
 import { updateSettings } from '../store/actions'
 import { exportBackup, importBackup, resetToDemoData, useDB } from '../store/store'
+import { useAuth } from '../auth/AuthProvider'
+import { can } from '../auth/permissions'
+import { AccountCard } from './settings/AccountCard'
+import { StaffCard } from './settings/StaffCard'
 
 export default function Settings() {
   const toast = useToast()
@@ -17,6 +21,8 @@ export default function Settings() {
   const [draft, setDraft] = useState(settings)
   const [confirmReset, setConfirmReset] = useState(false)
   const fileRef = useRef<HTMLInputElement>(null)
+  const { status, role } = useAuth()
+  const cloud = status !== 'local'
   const dirty = JSON.stringify(draft) !== JSON.stringify(settings)
 
   const save = () => {
@@ -45,13 +51,16 @@ export default function Settings() {
     <>
       <PageHeader title={tr("Settings")} description={tr("Your coaching center profile, fee rules and data.")} />
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-3">
-        <Card className="xl:col-span-2">
+        {can(role, 'manage') && <Card className="xl:col-span-2">
           <CardHeader title={tr("Center profile")} description={tr("Printed on receipts, due lists and result sheets.")} />
           <div className="grid grid-cols-1 gap-5 px-5 pb-5 sm:grid-cols-2">
             <Field label={tr("Center name")} htmlFor="s-center" required><input id="s-center" className="input" value={draft.centerName} onChange={(e) => setDraft({ ...draft, centerName: e.target.value })} /></Field>
             <Field label={tr("Branch")} htmlFor="s-branch"><input id="s-branch" className="input" value={draft.branch} onChange={(e) => setDraft({ ...draft, branch: e.target.value })} /></Field>
-            <Field label={tr("Admin name")} htmlFor="s-admin" required><input id="s-admin" className="input" value={draft.adminName} onChange={(e) => setDraft({ ...draft, adminName: e.target.value })} /></Field>
-            <Field label={tr("Role")} htmlFor="s-role"><input id="s-role" className="input" value={draft.adminRole} onChange={(e) => setDraft({ ...draft, adminRole: e.target.value })} /></Field>
+            {/* Signed in, each person's name and role come from their own account (see Your account). */}
+            {!cloud && <>
+              <Field label={tr("Admin name")} htmlFor="s-admin" required><input id="s-admin" className="input" value={draft.adminName} onChange={(e) => setDraft({ ...draft, adminName: e.target.value })} /></Field>
+              <Field label={tr("Role")} htmlFor="s-role"><input id="s-role" className="input" value={draft.adminRole} onChange={(e) => setDraft({ ...draft, adminRole: e.target.value })} /></Field>
+            </>}
             <Field label={tr("Phone")} htmlFor="s-phone"><input id="s-phone" inputMode="numeric" className="input" value={draft.phone} onChange={(e) => setDraft({ ...draft, phone: formatBdPhone(e.target.value) })} /></Field>
             <Field label={tr("Tuition overdue after day")} htmlFor="s-due" hint={tr("Unpaid tuition shows as Overdue after this day of the month.")}>
               <input id="s-due" type="number" min={1} max={28} className="input" value={draft.feeDueDay} onChange={(e) => setDraft({ ...draft, feeDueDay: Number(e.target.value) })} />
@@ -62,9 +71,9 @@ export default function Settings() {
               <Button icon={Save} disabled={!dirty || !draft.centerName.trim() || !draft.adminName.trim()} onClick={save}>{tr("Save settings")}</Button>
             </div>
           </div>
-        </Card>
+        </Card>}
 
-        <Card className="h-fit">
+        {cloud ? <AccountCard /> : <Card className="h-fit">
           <CardHeader title={tr("Your data")} description={tr('{n} students · {t} transactions', { n: studentCount, t: transactionCount })} />
           <div className="space-y-3 px-5 pb-5">
             <p className="flex gap-2 rounded-lg bg-brand-50/70 p-3 text-xs text-brand-800"><DatabaseBackup className="size-4 shrink-0" /> {tr("Data is saved in this browser. Download a backup regularly, or before clearing your browser.")}</p>
@@ -73,7 +82,9 @@ export default function Settings() {
             <input ref={fileRef} type="file" accept="application/json,.json" className="hidden" onChange={restore} />
             <Button variant="ghost" icon={RotateCcw} className="w-full text-red-600 hover:bg-red-50 hover:text-red-700" onClick={() => setConfirmReset(true)}>{tr("Reset to demo data")}</Button>
           </div>
-        </Card>
+        </Card>}
+
+        {cloud && can(role, 'staff') && <StaffCard />}
       </div>
 
       <Modal

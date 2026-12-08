@@ -15,6 +15,7 @@
     "test:all": "npm run typecheck && npm test && npm run test:e2e"
   },
   "dependencies": {
+    "@supabase/supabase-js": "^2.120.0",
     "lucide-react": "^1.88.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",

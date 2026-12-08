@@ -11,6 +11,8 @@ import { timeAgo } from '../lib/dates'
 import { cn, formatTaka, initials } from '../lib/utils'
 import { markNotificationsSeen } from '../store/actions'
 import { useDB } from '../store/store'
+import { useAuth } from '../auth/AuthProvider'
+import { canOpen, ROLE_LABELS } from '../auth/permissions'
 
 export function Topbar({ onOpenMenu, onSignOut }: { onOpenMenu: () => void; onSignOut: () => void }) {
   const { lang, setLang } = useI18n()
@@ -70,6 +72,7 @@ interface SearchResult { id: string; group: string; title: string; subtitle: str
 
 function GlobalSearch() {
   const { t } = useI18n()
+  const { role } = useAuth()
   const navigate = useNavigate()
   const students = useDB((db) => db.students)
   const exams = useDB((db) => db.exams)
@@ -107,8 +110,8 @@ function GlobalSearch() {
       .slice(0, 3).map((e) => ({ id: e.id, group: 'Exams', title: e.name, subtitle: `${tr(e.className)} · ${tr(e.subject)}`, to: '/exams', icon: ClipboardList }))
     const noticeHits = notices.filter((n) => n.title.toLowerCase().includes(q))
       .slice(0, 3).map((n) => ({ id: n.id, group: 'Notices', title: n.title, subtitle: tr(n.audience), to: '/notice', icon: Megaphone }))
-    return [...studentHits, ...pageHits, ...examHits, ...noticeHits]
-  }, [query, students, exams, notices, t])
+    return [...studentHits, ...pageHits, ...examHits, ...noticeHits].filter((r) => canOpen(role, r.to))
+  }, [query, students, exams, notices, t, role])
 
   useEffect(() => setActive(0), [query])
 
@@ -191,6 +194,7 @@ function GlobalSearch() {
 interface Notification { id: string; icon: LucideIcon; tone: string; title: string; body: string; at: string; to: string }
 
 function NotificationsMenu() {
+  const { role } = useAuth()
   const { open, setOpen, ref } = usePopover()
   const navigate = useNavigate()
   const transactions = useDB((db) => db.transactions)
@@ -213,8 +217,9 @@ function NotificationsMenu() {
       id: `live-${l.id}`, icon: MonitorPlay, tone: 'bg-red-50 text-red-600', title: tr("Class is live"), body: l.title, at: l.startedAt ?? l.startsAt, to: '/live-class',
     }))
     if (smsBalance < 500) list.push({ id: 'sms-low', icon: MessageSquare, tone: 'bg-amber-50 text-amber-700', title: tr("SMS balance low"), body: tr('Only {n} credits remaining', { n: smsBalance }), at: new Date().toISOString(), to: '/sms-buy' })
-    return list.sort((a, b) => b.at.localeCompare(a.at)).slice(0, 7)
-  }, [transactions, students, smsBalance, live])
+    // Only what this role may open: a teacher never sees payment notifications.
+    return list.filter((n) => canOpen(role, n.to)).sort((a, b) => b.at.localeCompare(a.at)).slice(0, 7)
+  }, [transactions, students, smsBalance, live, role])
 
   const unread = items.filter((n) => new Date(n.at) > new Date(seenAt)).length
 
@@ -265,29 +270,53 @@ function NotificationsMenu() {
 function ProfileMenu({ onSignOut }: { onSignOut: () => void }) {
   const navigate = useNavigate()
   const settings = useDB((db) => db.settings)
+  const { status, user, center, memberships, role, selectCenter } = useAuth()
   const { open, setOpen, ref } = usePopover()
   const go = (to: string) => { setOpen(false); navigate(to) }
+  const cloud = status !== 'local'
+  // Cloud: the signed-in person at the current center. Single-device: the profile in Settings.
+  const name = cloud ? center?.displayName || user?.email || '' : settings.adminName
+  const roleLabel = cloud ? tr(ROLE_LABELS[role]) : trData(settings.adminRole)
+  const centerName = cloud ? center?.centerName ?? '' : settings.centerName
+
+  const switchTo = (centerId: string) => {
+    selectCenter(centerId)
+    setOpen(false)
+    navigate('/')
+  }
 
   return (
     <div ref={ref} className="relative">
       <button type="button" onClick={() => setOpen(!open)} aria-expanded={open} aria-haspopup="menu" className="flex items-center gap-2.5 rounded-lg p-1 pr-2 transition hover:bg-gray-100">
-        <span aria-hidden className="grid size-9 place-items-center rounded-lg bg-gradient-to-br from-emerald-500 to-teal-600 text-xs font-bold text-white">{initials(settings.adminName)}</span>
+        <span aria-hidden className="grid size-9 place-items-center rounded-lg bg-gradient-to-br from-emerald-500 to-teal-600 text-xs font-bold text-white">{initials(name)}</span>
         <span className="sr-only">{tr("Account menu")}</span>
         <span className="hidden text-left leading-tight md:block">
-          <span className="block text-[13px] font-semibold text-ink">{settings.adminName}</span>
-          <span className="block text-[11px] text-muted">{trData(settings.adminRole)}</span>
+          <span className="block max-w-40 truncate text-[13px] font-semibold text-ink">{name}</span>
+          <span className="block text-[11px] text-muted">{roleLabel}</span>
         </span>
         <ChevronDown className={cn('hidden size-4 text-muted transition-transform md:block', open && 'rotate-180')} />
       </button>
       {open && (
-        <div role="menu" className="absolute right-0 mt-2 w-56 animate-slide-up rounded-xl border border-line bg-white p-1.5 shadow-pop">
+        <div role="menu" className="absolute right-0 mt-2 w-64 animate-slide-up rounded-xl border border-line bg-white p-1.5 shadow-pop">
           <div className="border-b border-line px-3 pt-1.5 pb-2.5">
-            <p className="truncate text-[13px] font-semibold">{settings.centerName}</p>
-            <p className="truncate text-xs text-muted">{trData(settings.branch)}</p>
+            <p className="truncate text-[13px] font-semibold">{centerName}</p>
+            <p className="truncate text-xs text-muted">{cloud ? user?.email : trData(settings.branch)}</p>
           </div>
+          {cloud && memberships.length > 1 && (
+            <div className="border-b border-line py-1">
+              <p className="px-3 pt-1.5 pb-1 text-[11px] font-semibold tracking-wide text-subtle uppercase">{tr("Switch center")}</p>
+              {memberships.map((m) => (
+                <button key={m.centerId} role="menuitemradio" aria-checked={m.centerId === center?.centerId} type="button" onClick={() => switchTo(m.centerId)}
+                  className={cn('flex w-full items-center justify-between gap-2 rounded-lg px-3 py-2 text-left text-[13px] hover:bg-gray-50', m.centerId === center?.centerId ? 'font-semibold text-brand-700' : 'text-ink-soft')}>
+                  <span className="truncate">{m.centerName}</span>
+                  <span className="shrink-0 text-[11px] text-muted">{tr(ROLE_LABELS[m.role])}</span>
+                </button>
+              ))}
+            </div>
+          )}
           {[
             { icon: User, label: tr("My profile"), to: '/settings' },
-            { icon: Settings, label: tr("Settings & backup"), to: '/settings' },
+            { icon: Settings, label: cloud ? tr("Settings") : tr("Settings & backup"), to: '/settings' },
           ].map(({ icon: Icon, label, to }) => (
             <button key={label} role="menuitem" type="button" onClick={() => go(to)} className="mt-1 flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-[13px] font-medium text-ink-soft hover:bg-gray-50">
               <Icon className="size-4 text-muted" /> {label}

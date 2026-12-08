@@ -4,6 +4,7 @@ import AppLayout from './layouts/AppLayout'
 import NotFound from './pages/NotFound'
 import { ErrorBoundary } from './components/ErrorBoundary'
 import { tr } from './lib/locale'
+import { CloudOnly, FullPageSpinner, PublicOnly, RequireCenter, RequirePage, SignedIn } from './pages/auth/guards'
 
 // Each screen is its own chunk so the first load only ships what the admin opens.
 const Dashboard = lazy(() => import('./pages/Dashboard'))
@@ -21,6 +22,13 @@ const LiveClass = lazy(() => import('./pages/LiveClass'))
 const LiveRecord = lazy(() => import('./pages/LiveRecord'))
 const Subscription = lazy(() => import('./pages/Subscription'))
 const SettingsPage = lazy(() => import('./pages/Settings'))
+// Sign-in screens: only loaded when EduPilot is connected to the cloud.
+const Login = lazy(() => import('./pages/auth/Login'))
+const Signup = lazy(() => import('./pages/auth/Signup'))
+const ForgotPassword = lazy(() => import('./pages/auth/PasswordReset').then((m) => ({ default: m.ForgotPassword })))
+const ResetPassword = lazy(() => import('./pages/auth/PasswordReset').then((m) => ({ default: m.ResetPassword })))
+const CreateCenter = lazy(() => import('./pages/auth/CenterSetup').then((m) => ({ default: m.CreateCenter })))
+const AcceptInvite = lazy(() => import('./pages/auth/CenterSetup').then((m) => ({ default: m.AcceptInvite })))
 
 const ROUTES: { path: string; Component: ComponentType }[] = [
   { path: '/', Component: Dashboard },
@@ -64,14 +72,22 @@ function PageBoundary({ children }: { children: ReactNode }) {
   return <ErrorBoundary key={pathname} scope="page">{children}</ErrorBoundary>
 }
 
+const screen = (node: ReactNode) => <Suspense fallback={<FullPageSpinner />}>{node}</Suspense>
+
 export default function App() {
   return (
     <Routes>
-      <Route element={<AppLayout />}>
+      <Route path="/login" element={<PublicOnly>{screen(<Login />)}</PublicOnly>} />
+      <Route path="/signup" element={<PublicOnly>{screen(<Signup />)}</PublicOnly>} />
+      <Route path="/forgot-password" element={<PublicOnly>{screen(<ForgotPassword />)}</PublicOnly>} />
+      <Route path="/reset-password" element={<CloudOnly>{screen(<ResetPassword />)}</CloudOnly>} />
+      <Route path="/create-center" element={<SignedIn>{screen(<CreateCenter />)}</SignedIn>} />
+      <Route path="/invite/:token" element={<SignedIn>{screen(<AcceptInvite />)}</SignedIn>} />
+      <Route element={<RequireCenter><AppLayout /></RequireCenter>}>
         {ROUTES.map(({ path, Component }) => (
-          <Route key={path} path={path} element={<PageBoundary><Suspense fallback={<PageSkeleton />}><Component /></Suspense></PageBoundary>} />
+          <Route key={path} path={path} element={<PageBoundary><RequirePage path={path}><Suspense fallback={<PageSkeleton />}><Component /></Suspense></RequirePage></PageBoundary>} />
         ))}
-        {(import.meta.env.DEV || import.meta.env.MODE === 'e2e') && <Route path="/__crash" element={<PageBoundary><CrashTest /></PageBoundary>} />}
+        {(import.meta.env.DEV || import.meta.env.MODE.startsWith('e2e')) && <Route path="/__crash" element={<PageBoundary><CrashTest /></PageBoundary>} />}
         <Route path="*" element={<NotFound />} />
       </Route>
     </Routes>

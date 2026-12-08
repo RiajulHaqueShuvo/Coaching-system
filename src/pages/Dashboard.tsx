@@ -8,11 +8,13 @@ import { LineChart, RankedBars } from '../components/charts'
 import { Avatar, Badge, Button, Card, CardHeader, EmptyState, StatCard } from '../components/ui'
 import { CLASSES, FEE_STATUS_META } from '../data/constants'
 import { addMonths, formatDate, formatDateTime, formatMonth, formatTime24, monthKey, todayISO } from '../lib/dates'
-import { formatNumber, formatTaka } from '../lib/utils'
+import { cn, formatNumber, formatTaka } from '../lib/utils'
 import { attendanceKey } from '../store/actions'
 import { useStudentRows } from '../store/hooks'
 import { monthlySeries, percentChange, sumByMonth } from '../store/selectors'
 import { useDB } from '../store/store'
+import { useAuth } from '../auth/AuthProvider'
+import { can, canOpen } from '../auth/permissions'
 
 const QUICK_ACTIONS = [
   { label: 'New admission', to: '/admission', icon: UserPlus, tone: 'bg-brand-50 text-brand-600' },
@@ -37,6 +39,10 @@ export default function Dashboard() {
   const live = useDB((db) => db.liveSessions)
   const settings = useDB((db) => db.settings)
   const smsBalance = useDB((db) => db.smsBalance)
+  const { role, center } = useAuth()
+  // Teachers never see money: no income, dues or fees on their dashboard.
+  const seesMoney = can(role, 'money')
+  const firstName = (center?.displayName || settings.adminName).split(' ')[0]
 
   const thisMonth = monthKey()
   const lastMonth = monthKey(addMonths(new Date(), -1))
@@ -68,17 +74,17 @@ export default function Dashboard() {
     dueCount > 0 && { text: tr('{n} students haven’t paid this month ({amount})', { n: dueCount, amount: formatTaka(outstanding) }), to: '/fee', action: tr("Collect") },
     smsBalance < 500 && { text: tr('SMS balance is low: {n} credits left', { n: smsBalance }), to: '/sms-buy', action: tr("Top up") },
     todayMarks.length === 0 && { text: tr("Today’s attendance hasn’t been taken yet"), to: '/attendance', action: tr("Take now") },
-  ].filter(Boolean) as { text: string; to: string; action: string }[]
+  ].filter((a): a is { text: string; to: string; action: string } => Boolean(a) && canOpen(role, (a as { to: string }).to))
 
   return (
     <>
       <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
         <div>
-          <p className="text-sm font-medium text-brand-600">{greeting}, {settings.adminName.split(' ')[0]} 👋</p>
+          <p className="text-sm font-medium text-brand-600">{greeting}, {firstName} 👋</p>
           <h1 className="mt-1 text-2xl font-bold tracking-tight">{tr("Here’s how your coaching center is doing")}</h1>
           <p className="mt-1 text-sm text-muted">{formatMonth(thisMonth)} · {trData(settings.branch)}</p>
         </div>
-        <Button icon={Plus} onClick={() => navigate('/admission')}>{tr("New Admission")}</Button>
+        {canOpen(role, '/admission') && <Button icon={Plus} onClick={() => navigate('/admission')}>{tr("New Admission")}</Button>}
       </div>
 
       {alerts.length > 0 && (
@@ -92,10 +98,10 @@ export default function Dashboard() {
         </div>
       )}
 
-      <div className="grid grid-cols-2 gap-3 sm:gap-5 xl:grid-cols-4">
+      <div className={cn('grid grid-cols-2 gap-3 sm:gap-5', seesMoney ? 'xl:grid-cols-4' : 'xl:grid-cols-2')}>
         <StatCard label={tr("Active students")} value={formatNumber(active.length)} icon={Users} hint={tr('{n} new this month', { n: newThisMonth })} />
-        <StatCard label={tr("Income this month")} value={formatTaka(income)} icon={Wallet} delta={percentChange(income, incomeLast)} hint={tr("vs last month")} tone="green" />
-        <StatCard label={tr("Outstanding tuition")} value={formatTaka(outstanding)} icon={AlertTriangle} hint={tr('{n} students', { n: dueCount })} tone="amber" />
+        {seesMoney && <StatCard label={tr("Income this month")} value={formatTaka(income)} icon={Wallet} delta={percentChange(income, incomeLast)} hint={tr("vs last month")} tone="green" />}
+        {seesMoney && <StatCard label={tr("Outstanding tuition")} value={formatTaka(outstanding)} icon={AlertTriangle} hint={tr('{n} students', { n: dueCount })} tone="amber" />}
         <StatCard
           label={tr("Attendance")}
           value={`${formatCount(todayMarks.length ? Math.round((todayPresent / todayMarks.length) * 100) : avgAttendance)}%`}
@@ -106,7 +112,7 @@ export default function Dashboard() {
       </div>
 
       <div className="mt-6 grid grid-cols-1 gap-6 xl:grid-cols-3">
-        <Card className="xl:col-span-2">
+        {seesMoney && <Card className="xl:col-span-2">
           <CardHeader
             title={tr("Income vs expense")}
             description={tr("Last 8 months")}
@@ -129,9 +135,9 @@ export default function Dashboard() {
               formatAxis={compactTaka}
             />
           </div>
-        </Card>
+        </Card>}
 
-        <Card>
+        <Card className={seesMoney ? undefined : 'xl:col-span-3'}>
           <CardHeader title={tr("Students by class")} description={tr('{n} active', { n: active.length })} />
           {byClass.length === 0 ? (
             <EmptyState icon={Users} title={tr("No students yet")} body={tr("Admitted students appear here.")} />
@@ -150,7 +156,7 @@ export default function Dashboard() {
           <CardHeader title={tr("Recent admissions")} description={tr("Latest students added to the system")} action={<Link to="/students" className="text-[13px] font-semibold text-brand-600 hover:underline">{tr("View all")}</Link>} />
           <div className="overflow-x-auto" tabIndex={0} role="region" aria-label={tr("Table")}>
             <table className="table-base table-stack">
-              <thead><tr><th>{tr("Student")}</th><th>{tr("Class")}</th><th>{tr("Admitted")}</th><th>{tr("Monthly fee")}</th><th>{tr("This month")}</th></tr></thead>
+              <thead><tr><th>{tr("Student")}</th><th>{tr("Class")}</th><th>{tr("Admitted")}</th>{seesMoney && <><th>{tr("Monthly fee")}</th><th>{tr("This month")}</th></>}</tr></thead>
               <tbody>
                 {recent.map(({ student: s, status }) => (
                   <tr key={s.id} className="cursor-pointer" onClick={() => navigate(`/students?q=${encodeURIComponent(s.id)}`)}>
@@ -162,8 +168,8 @@ export default function Dashboard() {
                     </td>
                     <td data-label={tr("Class")} className="text-ink-soft">{tr(s.className)}</td>
                     <td data-label={tr("Admitted")} className="text-muted">{formatDate(s.admissionDate)}</td>
-                    <td data-label={tr("Monthly fee")} className="font-semibold tabular-nums">{formatTaka(s.monthlyFee)}</td>
-                    <td data-label={tr("This month")}><Badge tone={FEE_STATUS_META[status].tone} dot>{tr(FEE_STATUS_META[status].label)}</Badge></td>
+                    {seesMoney && <td data-label={tr("Monthly fee")} className="font-semibold tabular-nums">{formatTaka(s.monthlyFee)}</td>}
+                    {seesMoney && <td data-label={tr("This month")}><Badge tone={FEE_STATUS_META[status].tone} dot>{tr(FEE_STATUS_META[status].label)}</Badge></td>}
                   </tr>
                 ))}
               </tbody>
@@ -175,7 +181,7 @@ export default function Dashboard() {
           <Card>
             <CardHeader title={tr("Quick actions")} />
             <div className="grid grid-cols-3 gap-2 px-4 pb-5">
-              {QUICK_ACTIONS.map(({ label, to, icon: Icon, tone }) => (
+              {QUICK_ACTIONS.filter((a) => canOpen(role, a.to)).map(({ label, to, icon: Icon, tone }) => (
                 <Link key={label} to={to} className="group flex flex-col items-center gap-2 rounded-xl p-3 text-center transition hover:bg-gray-50">
                   <span className={`grid size-11 place-items-center rounded-xl transition group-hover:scale-105 ${tone}`}><Icon className="size-5" /></span>
                   <span className="text-xs leading-tight font-medium text-ink-soft">{tr(label)}</span>

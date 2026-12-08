@@ -13,7 +13,7 @@ then the Pro plan (about $25/month) once real centers use it.
 | 1. Database design: tables, security rules, money functions | ✅ Done: `supabase/migrations/` |
 | 2. Tests proving the rules | ✅ Done: 50 tests in `supabase/tests/`, run with `npm test` |
 | 3. Supabase project (needs you, see below) | ⏳ Waiting |
-| 4. Sign-up, sign-in and staff invite screens | Next |
+| 4. Sign-up, sign-in and staff invite screens | ✅ Done: `src/pages/auth/`, staff in Settings; tested against a simulated Supabase (`e2e/cloud.spec.ts`) |
 | 5. Switch the app from browser storage to the database | Next |
 | 6. Import a center's existing backup file | Next |
 | 7. Put the app online (Vercel or Netlify) | Next |
@@ -27,10 +27,14 @@ then the Pro plan (about $25/month) once real centers use it.
 | Collect fees, income and expenses | ✅ | ✅ | ✅ | — |
 | **See any money** | ✅ | ✅ | ✅ | **—** |
 | **See student fees and guardian phone numbers** | ✅ | ✅ | ✅ | **—** |
-| Send SMS | ✅ | ✅ | ✅ | ✅ |
+| Send SMS | ✅ | ✅ | ✅ | —¹ |
 | Attendance, exams, marks, notices, live classes | ✅ | ✅ | — | ✅ |
 | Edit center profile | ✅ | ✅ | — | — |
 | Invite and remove staff, see billing and the audit trail | ✅ | — | — | — |
+
+¹ The database allows teachers to send SMS (for example "class cancelled today"), but the app's SMS page
+also shows fee dues and SMS credit history, so for now it stays closed to teachers. A teacher-only
+SMS screen can be added later without a database change.
 
 Teachers can send SMS (for example the absent alert). They can't see the SMS history or the
 balance, because those are money, and the guardian's number never reaches them: the database
@@ -97,6 +101,14 @@ Steps 1, 2, 4 and 5 are built in the app during step 5 of this phase.
 
    These two are safe to share: they're built into the app anyway, and the security rules
    above are what protect the data. **Never send the `service_role` key or the database password.**
+4. In **Authentication → URL Configuration**, set the Site URL to the address the app will live at,
+   and add `http://localhost:5173/**` and `https://<that address>/**` to the Redirect URLs.
+   Confirmation and password-reset emails only link back to addresses on this list.
+5. Leave **Confirm email** on (Authentication → Sign In / Providers → Email). The sign-up screen
+   is built for it: it asks people to check their email before signing in.
+
+With the URL and key, the app switches to accounts by itself: put them in a file named `.env.local`
+(see `.env.example`). Without them it stays the single-device app from Phase 1.
 
 ## Decisions to revisit
 

@@ -1,6 +1,6 @@
 import { tr } from '../lib/locale'
 import { useEffect, useRef, useState } from 'react'
-import { NavLink, Outlet, useLocation } from 'react-router-dom'
+import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { BookOpen, ChevronLeft, CircleHelp, GraduationCap, X } from 'lucide-react'
 import { NAV_ITEMS } from './navigation'
 import { Topbar } from './Topbar'
@@ -8,6 +8,8 @@ import { GuideModal, LockScreen } from './Overlays'
 import { useI18n } from '../lib/i18n'
 import { cn } from '../lib/utils'
 import { useDB } from '../store/store'
+import { useAuth } from '../auth/AuthProvider'
+import { canOpen } from '../auth/permissions'
 
 const COLLAPSE_KEY = 'edupilot.sidebarCollapsed'
 const LOCK_KEY = 'edupilot.signedOut'
@@ -18,6 +20,8 @@ export default function AppLayout() {
   const [guideOpen, setGuideOpen] = useState(false)
   const [locked, setLocked] = useState(() => sessionStorage.getItem(LOCK_KEY) === '1')
   const location = useLocation()
+  const navigate = useNavigate()
+  const { status, signOut } = useAuth()
 
   const lock = (value: boolean) => {
     sessionStorage.setItem(LOCK_KEY, value ? '1' : '0')
@@ -54,7 +58,11 @@ export default function AppLayout() {
       <Sidebar collapsed={collapsed} mobileOpen={mobileOpen} onToggleCollapse={() => setCollapsed((c) => !c)} onCloseMobile={() => setMobileOpen(false)} onOpenGuide={() => setGuideOpen(true)} />
 
       <div className={cn('transition-[padding] duration-300', collapsed ? 'lg:pl-[84px]' : 'lg:pl-[248px]')}>
-        <Topbar onOpenMenu={() => setMobileOpen(true)} onSignOut={() => lock(true)} />
+        <Topbar
+          onOpenMenu={() => setMobileOpen(true)}
+          // Cloud: a real sign-out. Single-device mode has no accounts, so it just locks the screen.
+          onSignOut={status === 'local' ? () => lock(true) : () => void signOut().then(() => navigate('/login', { replace: true }))}
+        />
         <main id="main" className="mx-auto w-full max-w-[1280px] px-4 pt-6 pb-28 sm:px-6 lg:px-8">
           <div key={location.pathname} className="animate-slide-up">
             <Outlet />
@@ -90,6 +98,8 @@ interface SidebarProps {
 function Sidebar({ collapsed, mobileOpen, onToggleCollapse, onCloseMobile, onOpenGuide }: SidebarProps) {
   const { t } = useI18n()
   const unreadNotices = useDB((db) => db.notices.filter((n) => !n.read).length)
+  const { role } = useAuth()
+  const items = NAV_ITEMS.filter((item) => canOpen(role, item.to))
   // On mobile the drawer always shows the full, labelled sidebar.
   const isCompact = collapsed && !mobileOpen
   const isDesktop = useMediaQuery('(min-width: 64rem)')
@@ -129,7 +139,7 @@ function Sidebar({ collapsed, mobileOpen, onToggleCollapse, onCloseMobile, onOpe
       <nav className="flex-1 overflow-y-auto pb-4 scrollbar-thin">
         {!isCompact && <p className="px-5 pt-3 pb-2 text-[11px] font-semibold tracking-[0.08em] text-subtle uppercase">{t('Main menu')}</p>}
         <ul className={cn('space-y-0.5', isCompact ? 'px-3 pt-3' : 'px-3')}>
-          {NAV_ITEMS.map(({ to, label, icon: Icon }) => {
+          {items.map(({ to, label, icon: Icon }) => {
             const badge = to === '/notice' && unreadNotices > 0 ? unreadNotices : undefined
             return (
             <li key={to}>

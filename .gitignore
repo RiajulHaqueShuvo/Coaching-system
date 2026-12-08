@@ -8,3 +8,5 @@ test-results
 playwright-report
 blob-report
 dist-e2e
+dist-e2e-cloud
+!.env.example
