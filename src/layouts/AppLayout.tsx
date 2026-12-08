@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { NavLink, Outlet, useLocation } from 'react-router-dom'
 import { BookOpen, ChevronLeft, CircleHelp, GraduationCap, X } from 'lucide-react'
 import { NAV_ITEMS } from './navigation'
@@ -30,6 +30,14 @@ export default function AppLayout() {
     window.scrollTo({ top: 0 })
   }, [location.pathname])
 
+  // Escape closes the mobile drawer.
+  useEffect(() => {
+    if (!mobileOpen) return
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setMobileOpen(false)
+    document.addEventListener('keydown', onKey)
+    return () => document.removeEventListener('keydown', onKey)
+  }, [mobileOpen])
+
   // After all hooks, so the hook order never changes between renders.
   if (locked) return <LockScreen onUnlock={() => lock(false)} />
 
@@ -57,6 +65,17 @@ export default function AppLayout() {
   )
 }
 
+function useMediaQuery(query: string) {
+  const [matches, setMatches] = useState(() => window.matchMedia(query).matches)
+  useEffect(() => {
+    const mql = window.matchMedia(query)
+    const onChange = () => setMatches(mql.matches)
+    mql.addEventListener('change', onChange)
+    return () => mql.removeEventListener('change', onChange)
+  }, [query])
+  return matches
+}
+
 /* ───────────────────────── Sidebar ───────────────────────── */
 
 interface SidebarProps {
@@ -72,9 +91,18 @@ function Sidebar({ collapsed, mobileOpen, onToggleCollapse, onCloseMobile, onOpe
   const unreadNotices = useDB((db) => db.notices.filter((n) => !n.read).length)
   // On mobile the drawer always shows the full, labelled sidebar.
   const isCompact = collapsed && !mobileOpen
+  const isDesktop = useMediaQuery('(min-width: 64rem)')
+  const asideRef = useRef<HTMLElement>(null)
+  // Off-screen drawer must not be reachable with Tab; when it opens, move focus into it.
+  const hidden = !isDesktop && !mobileOpen
+  useEffect(() => {
+    if (mobileOpen) asideRef.current?.querySelector<HTMLElement>('a[aria-current="page"], a')?.focus()
+  }, [mobileOpen])
 
   return (
     <aside
+      ref={asideRef}
+      inert={hidden}
       aria-label="Main navigation"
       className={cn(
         'fixed inset-y-0 left-0 z-50 flex flex-col border-r border-line bg-white transition-[width,transform] duration-300',
@@ -108,6 +136,7 @@ function Sidebar({ collapsed, mobileOpen, onToggleCollapse, onCloseMobile, onOpe
                 to={to}
                 end={to === '/'}
                 title={isCompact ? t(labelKey) : undefined}
+                aria-label={isCompact ? t(labelKey) : undefined}
                 className={({ isActive }) =>
                   cn(
                     'group relative flex h-10 items-center gap-3 rounded-lg text-[14px] font-medium transition-colors',
@@ -152,7 +181,7 @@ function Sidebar({ collapsed, mobileOpen, onToggleCollapse, onCloseMobile, onOpe
             <button type="button" onClick={onOpenGuide} className="mt-2.5 inline-block text-xs font-semibold text-brand-600 hover:underline">{t('viewGuide')}</button>
           </div>
         ) : (
-          <button type="button" title={t('needHelp')} onClick={onOpenGuide} className="mx-auto grid size-10 place-items-center rounded-lg text-brand-600 hover:bg-brand-50">
+          <button type="button" title={t('needHelp')} aria-label={t('needHelp')} onClick={onOpenGuide} className="mx-auto grid size-10 place-items-center rounded-lg text-brand-600 hover:bg-brand-50">
             <CircleHelp className="size-5" aria-hidden />
           </button>
         )}

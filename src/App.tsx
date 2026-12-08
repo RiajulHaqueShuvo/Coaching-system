@@ -43,7 +43,7 @@ function PageSkeleton() {
     <div className="animate-pulse space-y-6" aria-busy="true" aria-label="Loading page">
       <div className="h-3 w-32 rounded bg-gray-200" />
       <div className="h-7 w-64 rounded bg-gray-200" />
-      <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 sm:gap-5 xl:grid-cols-4">
         {Array.from({ length: 4 }, (_, i) => <div key={i} className="h-32 rounded-2xl bg-white" />)}
       </div>
       <div className="h-80 rounded-2xl bg-white" />

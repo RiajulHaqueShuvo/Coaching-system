@@ -67,7 +67,7 @@ export default function LiveClass() {
     <>
       <PageHeader title="Live Class Controller" description="Start, schedule and monitor online classes." actions={<Button icon={CalendarDays} onClick={() => setScheduling(true)}>Schedule class</Button>} />
 
-      <div className="grid grid-cols-1 gap-5 sm:grid-cols-3">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-5 [&>*:last-child]:col-span-2 sm:[&>*:last-child]:col-span-1">
         <StatCard label="Live right now" value={String(live.length)} icon={MonitorPlay} tone="rose" hint={`${live.reduce((s, l) => s + l.attendees, 0)} students watching`} />
         <StatCard label="Scheduled" value={String(sessions.filter((s) => s.status === 'scheduled').length)} icon={CalendarDays} />
         <StatCard label="Avg. attendance" value={ended.length ? `${avgAttendance}%` : '—'} icon={Users} tone="green" hint={`${ended.length} finished classes`} />
@@ -153,11 +153,11 @@ function LivePanel({ session: s, onEnd, onCopy }: { session: LiveSession; onEnd:
           <p className="text-[13px] text-muted">{s.className} · {s.teacher}</p>
           <div className="mt-5">
             <div className="mb-1.5 flex justify-between text-xs"><span className="text-muted">Joined</span><span className="font-semibold">{s.attendees}/{s.capacity}</span></div>
-            <ProgressBar value={(s.attendees / s.capacity) * 100} />
+            <ProgressBar label="Seats filled" value={(s.attendees / s.capacity) * 100} />
           </div>
           <div className="mt-3">
             <div className="mb-1.5 flex justify-between text-xs"><span className="text-muted">Time</span><span className="font-semibold">{Math.floor(elapsed / 60)} / {s.durationMin} min</span></div>
-            <ProgressBar value={(elapsed / 60 / s.durationMin) * 100} tone={elapsed / 60 > s.durationMin ? 'amber' : 'green'} />
+            <ProgressBar label="Class time elapsed" value={(elapsed / 60 / s.durationMin) * 100} tone={elapsed / 60 > s.durationMin ? 'amber' : 'green'} />
           </div>
           <div className="mt-5 flex items-center gap-2 rounded-lg bg-gray-50 p-2 pl-3">
             <span className="flex-1 truncate font-mono text-xs text-muted">{joinLink(s.id).replace('https://', '')}</span>

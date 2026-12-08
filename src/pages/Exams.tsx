@@ -228,7 +228,7 @@ function MarksModal({ exam, onClose }: { exam: Exam; onClose: () => void }) {
         <>
           <div className="mb-4 grid grid-cols-3 gap-3 rounded-xl bg-gray-50 p-3 text-center text-[13px]">
             <div><p className="text-muted">Entered</p><p className="font-semibold">{entered.length}/{students.length}</p></div>
-            <div><p className="text-muted">Passed</p><p className="font-semibold text-emerald-600">{passed}</p></div>
+            <div><p className="text-muted">Passed</p><p className="font-semibold text-emerald-700">{passed}</p></div>
             <div><p className="text-muted">Average</p><p className="font-semibold">{average}</p></div>
           </div>
           <ul className="divide-y divide-line">

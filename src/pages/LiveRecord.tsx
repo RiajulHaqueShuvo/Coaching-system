@@ -66,7 +66,7 @@ export default function LiveRecord() {
         <span className="grid size-12 place-items-center rounded-xl bg-brand-50 text-brand-600"><HardDrive className="size-5" /></span>
         <div className="min-w-48 flex-1">
           <div className="mb-1.5 flex justify-between text-[13px]"><span className="font-semibold">Storage used</span><span className="text-muted"><b className="text-ink">{formatSize(usedMb)}</b> of 100 GB</span></div>
-          <ProgressBar value={(usedMb / STORAGE_LIMIT_MB) * 100} />
+          <ProgressBar label="Storage used" value={(usedMb / STORAGE_LIMIT_MB) * 100} />
         </div>
         <div className="flex gap-6 text-center">
           <div><p className="text-lg font-bold">{items.length}</p><p className="text-xs text-muted">Videos</p></div>
@@ -86,13 +86,14 @@ export default function LiveRecord() {
         <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-3">
           {visible.map((r) => (
             <article key={r.id} className="card group overflow-hidden transition hover:-translate-y-0.5 hover:shadow-pop">
-              <button type="button" onClick={() => setPlaying(r)} aria-label={`Play ${r.title}`} className={cn('relative grid aspect-video w-full place-items-center bg-gradient-to-br', r.hue)}>
-                <PlayCircle className="size-12 text-white/90 transition group-hover:scale-110" strokeWidth={1.5} />
+              <button type="button" onClick={() => setPlaying(r)} className={cn('relative grid aspect-video w-full place-items-center bg-gradient-to-br', r.hue)}>
+                <PlayCircle className="size-12 text-white/90 transition group-hover:scale-110" strokeWidth={1.5} aria-hidden />
+                <span className="sr-only">Play {r.title}</span>
                 <span className="absolute right-3 bottom-3 rounded-md bg-black/55 px-2 py-0.5 font-mono text-[11px] font-semibold text-white">{formatDuration(r.durationSec)}</span>
                 {!r.published && <span className="absolute top-3 left-3"><Badge tone="gray">Hidden</Badge></span>}
               </button>
               <div className="p-4">
-                <h3 className="line-clamp-1 text-sm font-semibold">{r.title}</h3>
+                <h2 className="line-clamp-1 text-sm font-semibold">{r.title}</h2>
                 <p className="mt-0.5 text-xs text-muted">{r.teacher} · {r.className} · {formatDate(r.date)}</p>
                 <div className="mt-3 flex items-center justify-between border-t border-line pt-3 text-xs text-muted">
                   <span>{r.views} views · {formatSize(r.sizeMb)}</span>

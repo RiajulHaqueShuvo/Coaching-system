@@ -9,8 +9,8 @@ import { buySmsCredits } from '../store/actions'
 import { useDB } from '../store/store'
 
 const GATEWAYS = [
-  { id: 'bKash', className: 'text-[#e2136e]' },
-  { id: 'Nagad', className: 'text-[#f6921e]' },
+  { id: 'bKash', className: 'text-[#c8105f]' },
+  { id: 'Nagad', className: 'text-[#a14a06]' },
   { id: 'Card', className: 'text-brand-600' },
 ]
 

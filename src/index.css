@@ -16,8 +16,8 @@
 
   --color-ink: #111827;
   --color-ink-soft: #172033;
-  --color-muted: #6b7280;
-  --color-subtle: #9ca3af;
+  --color-muted: #5f6673;
+  --color-subtle: #68707c;
   --color-line: #e8eaf0;
   --color-canvas: #f6f7fb;
 
@@ -65,4 +65,38 @@
   .table-base thead th { @apply bg-gray-50/80 px-4 py-3 text-xs font-semibold uppercase tracking-wide text-muted whitespace-nowrap; }
   .table-base tbody td { @apply border-t border-line px-4 py-3.5 align-middle whitespace-nowrap; }
   .table-base tbody tr { @apply transition-colors hover:bg-brand-50/40; }
+
+  /*
+   * Phones: a wide table becomes a stack of cards. Cells label themselves through data-label;
+   * .cell-primary spans the card's top row, .cell-actions its bottom row, .cell-check floats top-right.
+   */
+  @media (width < 48rem) {
+    .table-stack thead { display: none; }
+    .table-stack, .table-stack tbody { display: block; }
+    .table-stack tbody tr {
+      position: relative;
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 0.75rem 1rem;
+      padding: 1rem;
+      border-top: 1px solid var(--color-line);
+    }
+    .table-stack tbody tr:first-child { border-top: 0; }
+    .table-stack tbody td { display: block; min-width: 0; padding: 0; border: 0; white-space: normal; text-align: left; }
+    .table-stack tbody td[data-label]::before {
+      content: attr(data-label);
+      display: block;
+      margin-bottom: 0.125rem;
+      font-size: 0.6875rem;
+      font-weight: 600;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      color: var(--color-muted);
+    }
+    .table-stack .cell-primary { grid-column: 1 / -1; }
+    .table-stack tr:has(.cell-check) .cell-primary { padding-right: 5.5rem; }
+    .table-stack .cell-actions { grid-column: 1 / -1; }
+    .table-stack .cell-check { position: absolute; top: 1.25rem; right: 1rem; }
+    .table-stack .cell-hide-sm { display: none; }
+  }
 }

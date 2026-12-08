@@ -93,7 +93,7 @@ export default function Attendance() {
         actions={<Button icon={Save} loading={saving} disabled={!isDirty} onClick={save}>{alreadySaved ? 'Update attendance' : 'Save attendance'}</Button>}
       />
 
-      <div className="grid grid-cols-2 gap-5 xl:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 sm:gap-5 xl:grid-cols-4">
         <StatCard label="Present" value={String(tally.present)} icon={UserCheck} tone="green" />
         <StatCard label="Late" value={String(tally.late)} icon={Clock} tone="amber" />
         <StatCard label="Absent" value={String(tally.absent)} icon={UserX} tone="rose" />

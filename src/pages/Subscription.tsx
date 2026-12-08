@@ -58,7 +58,7 @@ export default function Subscription() {
           {usage.map(([label, used, max]) => (
             <div key={label}>
               <div className="mb-1.5 flex justify-between text-[13px]"><span className="font-medium text-ink-soft">{label}</span><span className="text-muted"><b className="text-ink">{used.toLocaleString('en-IN')}</b> / {limit(max)}</span></div>
-              <ProgressBar value={Number.isFinite(max) && max > 0 ? (used / max) * 100 : max === 0 ? 100 : 5} tone={Number.isFinite(max) && used / max > 0.8 ? 'amber' : 'brand'} />
+              <ProgressBar label={`${label} used`} value={Number.isFinite(max) && max > 0 ? (used / max) * 100 : max === 0 ? 100 : 5} tone={Number.isFinite(max) && used / max > 0.8 ? 'amber' : 'brand'} />
             </div>
           ))}
         </div>
@@ -81,7 +81,7 @@ export default function Subscription() {
               <div className="flex items-center justify-between"><p className="text-base font-semibold">{p.name}</p>{p.id === current.id && <Badge tone="blue">Current plan</Badge>}</div>
               <p className="mt-4"><span className="text-3xl font-bold tabular-nums">{formatTaka(priceFor(p, cycle))}</span><span className="text-sm text-muted">/{cycle === 'monthly' ? 'month' : 'year'}</span></p>
               <ul className="mt-6 flex-1 space-y-3">
-                {p.features.map((f) => <li key={f} className="flex items-start gap-2.5 text-[13px] text-ink-soft"><span className="mt-0.5 grid size-4 place-items-center rounded-full bg-emerald-50 text-emerald-600"><Check className="size-3" strokeWidth={3} /></span>{f}</li>)}
+                {p.features.map((f) => <li key={f} className="flex items-start gap-2.5 text-[13px] text-ink-soft"><span className="mt-0.5 grid size-4 place-items-center rounded-full bg-emerald-50 text-emerald-700"><Check className="size-3" strokeWidth={3} /></span>{f}</li>)}
               </ul>
               <Button className="mt-6 w-full" variant={isCurrent ? 'secondary' : 'primary'} disabled={isCurrent} onClick={() => setSwitchTo(p)}>
                 {isCurrent ? 'Your plan' : p.id === current.id ? `Switch to ${cycle}` : isUpgrade ? 'Upgrade' : 'Downgrade'}
@@ -93,15 +93,15 @@ export default function Subscription() {
 
       <Card className="mt-8 overflow-hidden">
         <CardHeader title="Billing history" />
-        <div className="overflow-x-auto">
-          <table className="table-base">
+        <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Table">
+          <table className="table-base table-stack">
             <thead><tr><th>Invoice</th><th>Date</th><th>Plan</th><th>Amount</th><th>Status</th><th className="text-right">Invoice</th></tr></thead>
             <tbody>
               {invoices.map((i) => (
                 <tr key={i.id}>
-                  <td className="font-mono text-xs">{i.id}</td><td className="text-muted">{formatDate(i.date)}</td><td>{i.plan} · {i.cycle === 'annual' ? 'Annual' : 'Monthly'}</td>
-                  <td className="font-semibold tabular-nums">{formatTaka(i.amount)}</td><td><Badge tone="green" dot>Paid</Badge></td>
-                  <td className="text-right"><Button size="sm" variant="ghost" icon={Download} onClick={() => printInvoice(i, settings)}>PDF</Button></td>
+                  <td className="cell-primary font-mono text-xs">{i.id}</td><td data-label="Date" className="text-muted">{formatDate(i.date)}</td><td data-label="Plan">{i.plan} · {i.cycle === 'annual' ? 'Annual' : 'Monthly'}</td>
+                  <td data-label="Amount" className="font-semibold tabular-nums">{formatTaka(i.amount)}</td><td data-label="Status"><Badge tone="green" dot>Paid</Badge></td>
+                  <td className="cell-check"><Button size="sm" variant="ghost" icon={Download} onClick={() => printInvoice(i, settings)}>PDF</Button></td>
                 </tr>
               ))}
             </tbody>

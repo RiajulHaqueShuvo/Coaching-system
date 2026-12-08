@@ -15,9 +15,9 @@ import { useDB } from '../store/store'
 
 const QUICK_ACTIONS = [
   { label: 'New admission', to: '/admission', icon: UserPlus, tone: 'bg-brand-50 text-brand-600' },
-  { label: 'Collect fee', to: '/fee', icon: Wallet, tone: 'bg-emerald-50 text-emerald-600' },
-  { label: 'Take attendance', to: '/attendance', icon: ClipboardCheck, tone: 'bg-sky-50 text-sky-600' },
-  { label: 'Send SMS', to: '/sms', icon: MessageSquare, tone: 'bg-amber-50 text-amber-600' },
+  { label: 'Collect fee', to: '/fee', icon: Wallet, tone: 'bg-emerald-50 text-emerald-700' },
+  { label: 'Take attendance', to: '/attendance', icon: ClipboardCheck, tone: 'bg-sky-50 text-sky-700' },
+  { label: 'Send SMS', to: '/sms', icon: MessageSquare, tone: 'bg-amber-50 text-amber-700' },
   { label: 'Post notice', to: '/notice', icon: Megaphone, tone: 'bg-rose-50 text-rose-600' },
   { label: 'Go live', to: '/live-class', icon: MonitorPlay, tone: 'bg-violet-50 text-violet-600' },
 ]
@@ -80,14 +80,14 @@ export default function Dashboard() {
         <div className="mb-6 space-y-2">
           {alerts.map((a) => (
             <div key={a.text} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-2.5 text-[13px] text-amber-900">
-              <span className="flex items-center gap-2"><AlertTriangle className="size-4 text-amber-600" />{a.text}</span>
+              <span className="flex items-center gap-2"><AlertTriangle className="size-4 text-amber-700" />{a.text}</span>
               <Link to={a.to} className="font-semibold text-amber-700 hover:underline">{a.action} →</Link>
             </div>
           ))}
         </div>
       )}
 
-      <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 sm:gap-5 xl:grid-cols-4">
         <StatCard label="Active students" value={formatNumber(active.length)} icon={Users} hint={`${newThisMonth} new this month`} />
         <StatCard label="Income this month" value={formatTaka(income)} icon={Wallet} delta={percentChange(income, incomeLast)} hint="vs last month" tone="green" />
         <StatCard label="Outstanding tuition" value={formatTaka(outstanding)} icon={AlertTriangle} hint={`${dueCount} students`} tone="amber" />
@@ -168,22 +168,22 @@ export default function Dashboard() {
       <div className="mt-6 grid grid-cols-1 gap-6 xl:grid-cols-3">
         <Card className="overflow-hidden xl:col-span-2">
           <CardHeader title="Recent admissions" description="Latest students added to the system" action={<Link to="/students" className="text-[13px] font-semibold text-brand-600 hover:underline">View all</Link>} />
-          <div className="overflow-x-auto">
-            <table className="table-base">
+          <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Table">
+            <table className="table-base table-stack">
               <thead><tr><th>Student</th><th>Class</th><th>Admitted</th><th>Monthly fee</th><th>This month</th></tr></thead>
               <tbody>
                 {recent.map(({ student: s, status }) => (
                   <tr key={s.id} className="cursor-pointer" onClick={() => navigate(`/students?q=${encodeURIComponent(s.id)}`)}>
-                    <td>
+                    <td className="cell-primary">
                       <div className="flex items-center gap-3">
                         <Avatar name={s.name} src={s.photo} size="sm" />
                         <div><p className="font-semibold text-ink">{s.name}</p><p className="text-xs text-muted">{s.id}</p></div>
                       </div>
                     </td>
-                    <td className="text-ink-soft">{s.className}</td>
-                    <td className="text-muted">{formatDate(s.admissionDate)}</td>
-                    <td className="font-semibold tabular-nums">{formatTaka(s.monthlyFee)}</td>
-                    <td><Badge tone={FEE_STATUS_META[status].tone} dot>{FEE_STATUS_META[status].label}</Badge></td>
+                    <td data-label="Class" className="text-ink-soft">{s.className}</td>
+                    <td data-label="Admitted" className="text-muted">{formatDate(s.admissionDate)}</td>
+                    <td data-label="Monthly fee" className="font-semibold tabular-nums">{formatTaka(s.monthlyFee)}</td>
+                    <td data-label="This month"><Badge tone={FEE_STATUS_META[status].tone} dot>{FEE_STATUS_META[status].label}</Badge></td>
                   </tr>
                 ))}
               </tbody>
@@ -222,7 +222,7 @@ export default function Dashboard() {
                 {upcomingExams.map((e) => (
                   <li key={e.id}>
                     <Link to="/exams" className="flex items-center gap-3 rounded-xl px-2 py-2.5 hover:bg-gray-50">
-                      <span className="grid size-10 place-items-center rounded-xl bg-amber-50 text-amber-600"><ClipboardCheck className="size-4.5" /></span>
+                      <span className="grid size-10 place-items-center rounded-xl bg-amber-50 text-amber-700"><ClipboardCheck className="size-4.5" /></span>
                       <div className="min-w-0 flex-1"><p className="truncate text-[13px] font-semibold">{e.name}</p><p className="text-xs text-muted">{e.date === today ? 'Today' : formatDate(e.date)} · {formatTime24(e.time)} · {e.className}</p></div>
                     </Link>
                   </li>

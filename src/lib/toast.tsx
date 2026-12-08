@@ -12,7 +12,7 @@ const TOAST_LIFETIME_MS = 4200
 const ACTION_TOAST_LIFETIME_MS = 8000
 
 const TONE_STYLES: Record<ToastTone, { icon: typeof Info; className: string }> = {
-  success: { icon: CircleCheck, className: 'text-emerald-600 bg-emerald-50' },
+  success: { icon: CircleCheck, className: 'text-emerald-700 bg-emerald-50' },
   error: { icon: CircleAlert, className: 'text-red-600 bg-red-50' },
   info: { icon: Info, className: 'text-brand-600 bg-brand-50' },
 }

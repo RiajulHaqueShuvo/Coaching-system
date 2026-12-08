@@ -248,10 +248,12 @@ function AdmissionForm({ editId }: { editId?: string }) {
                   aria-current={isActive ? 'step' : undefined}
                   className="group flex items-center gap-2.5 rounded-lg p-1 pr-2 transition hover:bg-gray-50"
                 >
+                  <span className="sr-only">Step {section.step}: </span>
                   <span
+                    aria-hidden
                     className={cn(
                       'grid size-8 shrink-0 place-items-center rounded-lg text-xs font-bold transition-all',
-                      isActive ? 'bg-brand-600 text-white shadow-brand' : isDone ? 'bg-emerald-50 text-emerald-600 ring-1 ring-emerald-200' : 'bg-gray-100 text-muted',
+                      isActive ? 'bg-brand-600 text-white shadow-brand' : isDone ? 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200' : 'bg-gray-100 text-muted',
                     )}
                   >
                     {isDone && !isActive ? <Check className="size-4" strokeWidth={3} /> : section.step}
@@ -259,6 +261,8 @@ function AdmissionForm({ editId }: { editId?: string }) {
                   <span className={cn('hidden text-[13px] font-semibold whitespace-nowrap md:block', isActive ? 'text-ink' : 'text-muted group-hover:text-ink')}>
                     {section.label}
                   </span>
+                  <span className="sr-only md:hidden">{section.label}</span>
+                  {isDone && <span className="sr-only"> (complete)</span>}
                 </button>
                 {index < SECTIONS.length - 1 && (
                   <span className="h-0.5 flex-1 overflow-hidden rounded-full bg-gray-100" aria-hidden>

@@ -58,6 +58,7 @@ export function MultiSelect({ id, options, value, onChange, onBlur, placeholder 
       <div
         id={id}
         role="combobox"
+        aria-labelledby={`${id}-label`}
         tabIndex={0}
         aria-expanded={open}
         aria-controls={listId}

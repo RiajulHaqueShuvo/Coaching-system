@@ -8,7 +8,7 @@ import { CLASSES, FEE_STATUS_META } from '../data/constants'
 import { formatDate } from '../lib/dates'
 import { downloadCsv } from '../lib/export'
 import { useToast } from '../lib/toast'
-import { formatTaka } from '../lib/utils'
+import { cn, formatTaka } from '../lib/utils'
 import { deleteStudent, setStudentActive } from '../store/actions'
 import { useStudentRows, type StudentRow } from '../store/hooks'
 import { useDB } from '../store/store'
@@ -155,8 +155,8 @@ export default function Students() {
               : <Button icon={UserPlus} onClick={() => navigate('/admission')}>New admission</Button>}
           />
         ) : (
-          <div className="overflow-x-auto">
-            <table className="table-base">
+          <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Table">
+            <table className="table-base table-stack">
               <thead>
                 <tr>
                   <th className="w-10"><input type="checkbox" aria-label="Select all on page" checked={allOnPageSelected} onChange={toggleAll} className="size-4 accent-brand-600" /></th>
@@ -166,8 +166,8 @@ export default function Students() {
               <tbody>
                 {rows.map(({ student: s, status: fee, attendance, due }) => (
                   <tr key={s.id} className={selected.has(s.id) ? 'bg-brand-50/50' : undefined}>
-                    <td><input type="checkbox" aria-label={`Select ${s.name}`} checked={selected.has(s.id)} onChange={() => toggleRow(s.id)} className="size-4 accent-brand-600" /></td>
-                    <td>
+                    <td className="cell-check"><input type="checkbox" aria-label={`Select ${s.name}`} checked={selected.has(s.id)} onChange={() => toggleRow(s.id)} className="size-5 accent-brand-600 md:size-4" /></td>
+                    <td className="cell-primary">
                       <button type="button" onClick={() => setViewingId(s.id)} className="flex items-center gap-3 text-left">
                         <Avatar name={s.name} src={s.photo} />
                         <div>
@@ -176,19 +176,19 @@ export default function Students() {
                         </div>
                       </button>
                     </td>
-                    <td><p className="text-ink-soft">{s.className}</p><p className="text-xs text-muted">{s.classTime}</p></td>
-                    <td><p className="text-ink-soft">{s.guardianName}</p><p className="text-xs text-muted">{s.guardianPhone1}</p></td>
-                    <td className="min-w-32">
+                    <td data-label="Class / time"><p className="text-ink-soft">{s.className}</p><p className="text-xs text-muted">{s.classTime}</p></td>
+                    <td data-label="Guardian"><p className="text-ink-soft">{s.guardianName}</p><p className="text-xs text-muted">{s.guardianPhone1}</p></td>
+                    <td data-label="Attendance" className="min-w-32">
                       <div className="flex items-center gap-2">
-                        <ProgressBar value={attendance} tone={attendance >= 85 ? 'green' : attendance >= 75 ? 'amber' : 'red'} />
+                        <ProgressBar label={`${s.name} attendance`} value={attendance} tone={attendance >= 85 ? 'green' : attendance >= 75 ? 'amber' : 'red'} />
                         <span className="w-9 text-xs font-semibold tabular-nums">{attendance}%</span>
                       </div>
                     </td>
-                    <td>
+                    <td data-label="This month">
                       <Badge tone={FEE_STATUS_META[fee].tone} dot>{FEE_STATUS_META[fee].label}</Badge>
                       <p className="mt-1 text-xs text-muted">{due ? `${formatTaka(due)} due` : `${formatTaka(s.monthlyFee)}/mo`}</p>
                     </td>
-                    <td>
+                    <td className="cell-actions">
                       <div className="flex justify-end gap-1">
                         <IconAction label={`View ${s.name}`} icon={Eye} onClick={() => setViewingId(s.id)} />
                         <IconAction label={`Edit ${s.name}`} icon={Pencil} onClick={() => navigate(`/admission?edit=${s.id}`)} />
@@ -284,7 +284,7 @@ function StudentProfile({ row, results, exams }: { row: StudentRow; results: Rec
 
 function IconAction({ label, icon: Icon, onClick, danger }: { label: string; icon: typeof Eye; onClick: () => void; danger?: boolean }) {
   return (
-    <button type="button" aria-label={label} title={label} onClick={onClick} className={danger ? 'grid size-8 place-items-center rounded-lg text-muted hover:bg-red-50 hover:text-red-600' : 'grid size-8 place-items-center rounded-lg text-muted hover:bg-gray-100 hover:text-ink'}>
+    <button type="button" aria-label={label} title={label} onClick={onClick} className={cn('grid size-10 place-items-center rounded-lg text-muted md:size-8', danger ? 'hover:bg-red-50 hover:text-red-600' : 'hover:bg-gray-100 hover:text-ink')}>
       <Icon className="size-4" />
     </button>
   )

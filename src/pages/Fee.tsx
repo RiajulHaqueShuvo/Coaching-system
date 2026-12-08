@@ -80,7 +80,7 @@ export default function Fee() {
         }
       />
 
-      <div className="grid grid-cols-1 gap-5 sm:grid-cols-3">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-5 [&>*:last-child]:col-span-2 sm:[&>*:last-child]:col-span-1">
         <StatCard label="Expected" value={formatTaka(totals.expected)} icon={Wallet} hint={formatMonth(month)} />
         <StatCard label="Collected" value={formatTaka(totals.collected)} icon={CircleCheck} tone="green" hint={totals.expected ? `${Math.round((totals.collected / totals.expected) * 100)}% of target` : undefined} />
         <StatCard label="Outstanding" value={formatTaka(totals.outstanding)} icon={AlertTriangle} tone="rose" hint={`${totals.dueCount} students`} />
@@ -105,19 +105,19 @@ export default function Fee() {
         {rows.length === 0 ? (
           <EmptyState icon={Wallet} title={filter === 'unpaid' ? 'Everyone has paid 🎉' : 'Nothing here'} body="No students match this filter." />
         ) : (
-          <div className="overflow-x-auto">
-            <table className="table-base">
+          <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Table">
+            <table className="table-base table-stack">
               <thead><tr><th>Student</th><th>Class</th><th>Monthly fee</th><th>Paid</th><th>Due</th><th>Status</th><th className="text-right">Action</th></tr></thead>
               <tbody>
                 {rows.map((r) => (
                   <tr key={r.student.id}>
-                    <td><div className="flex items-center gap-3"><Avatar name={r.student.name} src={r.student.photo} size="sm" /><div><p className="font-semibold">{r.student.name}</p><p className="text-xs text-muted">{r.student.id}</p></div></div></td>
-                    <td className="text-ink-soft">{r.student.className}</td>
-                    <td className="tabular-nums">{formatTaka(r.student.monthlyFee)}</td>
-                    <td className="font-semibold text-emerald-600 tabular-nums">{r.paid ? formatTaka(r.paid) : '—'}</td>
-                    <td className="font-semibold tabular-nums">{r.due ? formatTaka(r.due) : '—'}</td>
-                    <td><Badge tone={FEE_STATUS_META[r.status].tone} dot>{FEE_STATUS_META[r.status].label}</Badge></td>
-                    <td className="text-right">
+                    <td className="cell-primary"><div className="flex items-center gap-3"><Avatar name={r.student.name} src={r.student.photo} size="sm" /><div><p className="font-semibold">{r.student.name}</p><p className="text-xs text-muted">{r.student.id}</p></div></div></td>
+                    <td data-label="Class" className="text-ink-soft">{r.student.className}</td>
+                    <td data-label="Monthly fee" className="tabular-nums">{formatTaka(r.student.monthlyFee)}</td>
+                    <td data-label="Paid" className="font-semibold text-emerald-700 tabular-nums">{r.paid ? formatTaka(r.paid) : '—'}</td>
+                    <td data-label="Due" className="font-semibold tabular-nums">{r.due ? formatTaka(r.due) : '—'}</td>
+                    <td data-label="Status"><Badge tone={FEE_STATUS_META[r.status].tone} dot>{FEE_STATUS_META[r.status].label}</Badge></td>
+                    <td className="cell-actions text-right">
                       <div className="flex justify-end gap-1.5">
                         {r.paid > 0 && <Button size="sm" variant="ghost" icon={Printer} onClick={() => printReceiptFor(r)}>Receipt</Button>}
                         {r.status !== 'paid' && <Button size="sm" icon={Banknote} onClick={() => setCollectingId(r.student.id)}>Collect</Button>}
@@ -191,7 +191,7 @@ function CollectModal({ row, month, onClose, onDone }: {
       <div className="space-y-5">
         <div className="grid grid-cols-3 gap-3 rounded-xl bg-gray-50 p-3.5 text-center text-[13px]">
           <div><p className="text-muted">Monthly fee</p><p className="font-semibold">{formatTaka(row.student.monthlyFee)}</p></div>
-          <div><p className="text-muted">Already paid</p><p className="font-semibold text-emerald-600">{formatTaka(row.paid)}</p></div>
+          <div><p className="text-muted">Already paid</p><p className="font-semibold text-emerald-700">{formatTaka(row.paid)}</p></div>
           <div><p className="text-muted">Due</p><p className="font-semibold text-red-600">{formatTaka(row.due)}</p></div>
         </div>
         <Field label="Amount" htmlFor="pay-amount" required hint={amountValue > row.due && row.due > 0 ? 'More than the amount due. The extra is recorded as an advance.' : undefined}>

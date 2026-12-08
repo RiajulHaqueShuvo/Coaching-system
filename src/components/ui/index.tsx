@@ -2,6 +2,7 @@ import {
   forwardRef,
   useEffect,
   useId,
+  useRef,
   type ButtonHTMLAttributes,
   type InputHTMLAttributes,
   type ReactNode,
@@ -76,7 +77,7 @@ interface FieldProps {
 export function Field({ label, htmlFor, required, hint, error, className, children }: FieldProps) {
   return (
     <div className={className}>
-      <label htmlFor={htmlFor} className="mb-2 block text-[13px] font-semibold text-ink-soft">
+      <label htmlFor={htmlFor} id={htmlFor ? `${htmlFor}-label` : undefined} className="mb-2 block text-[13px] font-semibold text-ink-soft">
         {label}
         {required && <span className="ml-0.5 text-red-500">*</span>}
       </label>
@@ -153,7 +154,7 @@ export function CardHeader({ title, description, action, className }: CardHeader
   return (
     <div className={cn('flex flex-wrap items-start justify-between gap-3 px-5 pt-5 pb-4', className)}>
       <div>
-        <h3 className="text-[15px] font-semibold text-ink">{title}</h3>
+        <h2 className="text-[15px] font-semibold text-ink">{title}</h2>
         {description && <p className="mt-0.5 text-[13px] text-muted">{description}</p>}
       </div>
       {action}
@@ -243,26 +244,26 @@ interface StatCardProps {
 }
 const STAT_TONES = {
   brand: 'bg-brand-50 text-brand-600',
-  green: 'bg-emerald-50 text-emerald-600',
-  amber: 'bg-amber-50 text-amber-600',
+  green: 'bg-emerald-50 text-emerald-700',
+  amber: 'bg-amber-50 text-amber-700',
   rose: 'bg-rose-50 text-rose-600',
-  sky: 'bg-sky-50 text-sky-600',
+  sky: 'bg-sky-50 text-sky-700',
 }
 
 export function StatCard({ label, value, icon: Icon, delta, hint, tone = 'brand' }: StatCardProps) {
   const isUp = (delta ?? 0) >= 0
   return (
-    <div className="card p-5 transition-shadow hover:shadow-pop">
-      <div className="flex items-start justify-between">
+    <div className="card p-4 transition-shadow hover:shadow-pop sm:p-5">
+      <div className="flex items-start justify-between gap-2">
         <p className="text-[13px] font-medium text-muted">{label}</p>
-        <span className={cn('grid size-10 place-items-center rounded-xl', STAT_TONES[tone])}>
-          <Icon className="size-5" aria-hidden />
+        <span className={cn('grid size-8 shrink-0 place-items-center rounded-xl sm:size-10', STAT_TONES[tone])}>
+          <Icon className="size-4 sm:size-5" aria-hidden />
         </span>
       </div>
-      <p className="mt-2 text-2xl font-bold tracking-tight text-ink tabular-nums">{value}</p>
-      <div className="mt-2 flex items-center gap-1.5 text-xs">
+      <p className="mt-2 text-xl font-bold tracking-tight text-ink tabular-nums sm:text-2xl">{value}</p>
+      <div className="mt-2 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs">
         {delta !== undefined && (
-          <span className={cn('inline-flex items-center gap-0.5 font-semibold', isUp ? 'text-emerald-600' : 'text-red-600')}>
+          <span className={cn('inline-flex items-center gap-0.5 font-semibold', isUp ? 'text-emerald-700' : 'text-red-600')}>
             {isUp ? <ArrowUpRight className="size-3.5" /> : <ArrowDownRight className="size-3.5" />}
             {Math.abs(delta)}%
           </span>
@@ -291,7 +292,7 @@ export function Segmented<T extends string>({
   options, value, onChange, label,
 }: { options: { value: T; label: string; count?: number }[]; value: T; onChange: (v: T) => void; label: string }) {
   return (
-    <div role="tablist" aria-label={label} className="inline-flex rounded-lg bg-gray-100 p-1">
+    <div role="tablist" aria-label={label} className="inline-flex max-w-full overflow-x-auto rounded-lg bg-gray-100 p-1 [scrollbar-width:none]">
       {options.map((opt) => (
         <button
           key={opt.value}
@@ -300,7 +301,7 @@ export function Segmented<T extends string>({
           aria-selected={value === opt.value}
           onClick={() => onChange(opt.value)}
           className={cn(
-            'inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-[13px] font-semibold transition-all',
+            'inline-flex shrink-0 items-center gap-1.5 rounded-md px-3 py-1.5 text-[13px] font-semibold transition-all',
             value === opt.value ? 'bg-white text-ink shadow-card' : 'text-muted hover:text-ink',
           )}
         >
@@ -330,22 +331,34 @@ interface ModalProps {
 export function Modal({ open, onClose, title, description, children, footer }: ModalProps) {
   const titleId = useId()
 
+  const dialogRef = useRef<HTMLDivElement>(null)
+  const onCloseRef = useRef(onClose)
+  useEffect(() => { onCloseRef.current = onClose })
+
   useEffect(() => {
     if (!open) return
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
+    const returnFocusTo = document.activeElement as HTMLElement | null
+    const dialog = dialogRef.current
+    // Focus the dialog itself (not its first input) so phones don't pop the keyboard open.
+    dialog?.focus()
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onCloseRef.current()
+      if (e.key === 'Tab' && dialog) trapTab(e, dialog)
+    }
     document.addEventListener('keydown', onKey)
     document.body.style.overflow = 'hidden'
     return () => {
       document.removeEventListener('keydown', onKey)
       document.body.style.overflow = ''
+      returnFocusTo?.focus?.()
     }
-  }, [open, onClose])
+  }, [open])
 
   if (!open) return null
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center p-0 sm:items-center sm:p-4">
       <div className="absolute inset-0 animate-fade-in bg-gray-900/40 backdrop-blur-[2px]" onClick={onClose} aria-hidden />
-      <div role="dialog" aria-modal="true" aria-labelledby={titleId} className="relative w-full max-w-lg animate-slide-up rounded-t-2xl bg-white shadow-pop sm:rounded-2xl">
+      <div ref={dialogRef} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby={titleId} className="relative w-full outline-none max-w-lg animate-slide-up rounded-t-2xl bg-white shadow-pop sm:rounded-2xl">
         <div className="flex items-start justify-between gap-4 border-b border-line px-6 py-5">
           <div>
             <h2 id={titleId} className="text-base font-semibold text-ink">{title}</h2>
@@ -362,13 +375,24 @@ export function Modal({ open, onClose, title, description, children, footer }: M
   )
 }
 
+/** Keep Tab / Shift+Tab cycling inside the open dialog. */
+function trapTab(e: KeyboardEvent, container: HTMLElement) {
+  const focusable = [...container.querySelectorAll<HTMLElement>('a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])')]
+    .filter((el) => el.offsetParent !== null)
+  if (focusable.length === 0) return
+  const first = focusable[0]
+  const last = focusable[focusable.length - 1]
+  if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus() }
+  else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus() }
+}
+
 /* ───────────────────────── Misc ───────────────────────── */
 
-export function ProgressBar({ value, tone = 'brand' }: { value: number; tone?: 'brand' | 'green' | 'amber' | 'red' }) {
+export function ProgressBar({ value, tone = 'brand', label }: { value: number; tone?: 'brand' | 'green' | 'amber' | 'red'; label: string }) {
   const colors = { brand: 'bg-brand-600', green: 'bg-emerald-500', amber: 'bg-amber-500', red: 'bg-red-500' }
   const clamped = Math.max(0, Math.min(100, value))
   return (
-    <div className="h-1.5 w-full overflow-hidden rounded-full bg-gray-100" role="progressbar" aria-valuenow={clamped} aria-valuemin={0} aria-valuemax={100}>
+    <div className="h-1.5 w-full overflow-hidden rounded-full bg-gray-100" role="progressbar" aria-label={label} aria-valuenow={Math.round(clamped)} aria-valuemin={0} aria-valuemax={100}>
       <div className={cn('h-full rounded-full transition-[width] duration-500', colors[tone])} style={{ width: `${clamped}%` }} />
     </div>
   )

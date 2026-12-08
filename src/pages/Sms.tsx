@@ -134,7 +134,7 @@ export default function Sms() {
               <div className="mt-4"><div className="h-1.5 overflow-hidden rounded-full bg-white/20"><div className="h-full rounded-full bg-white transition-[width]" style={{ width: `${Math.min(100, (balance / 5000) * 100)}%` }} /></div></div>
             </div>
             <div className="flex items-center justify-between p-4">
-              <span className={`text-xs ${balance < 500 ? 'font-semibold text-amber-600' : 'text-muted'}`}>{balance < 500 ? 'Balance is low' : 'Low balance alert at 500'}</span>
+              <span className={`text-xs ${balance < 500 ? 'font-semibold text-amber-700' : 'text-muted'}`}>{balance < 500 ? 'Balance is low' : 'Low balance alert at 500'}</span>
               <Link to="/sms-buy" className="text-[13px] font-semibold text-brand-600 hover:underline">Buy more</Link>
             </div>
           </Card>

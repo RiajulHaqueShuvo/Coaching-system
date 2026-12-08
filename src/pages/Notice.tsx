@@ -100,7 +100,7 @@ export default function Notice() {
                 <div className="flex flex-wrap items-center gap-2">
                   <Badge tone={PRIORITY[n.priority].tone}>{PRIORITY[n.priority].label}</Badge>
                   {newIds.has(n.id) && <Badge tone="green" dot>New</Badge>}
-                  {n.pinned && <span className="inline-flex items-center gap-1 text-xs font-semibold text-amber-600"><Pin className="size-3.5" /> Pinned</span>}
+                  {n.pinned && <span className="inline-flex items-center gap-1 text-xs font-semibold text-amber-700"><Pin className="size-3.5" /> Pinned</span>}
                 </div>
                 <div className="flex gap-1 opacity-100 transition sm:opacity-0 sm:group-hover:opacity-100 sm:focus-within:opacity-100">
                   <button type="button" aria-label={n.pinned ? 'Unpin notice' : 'Pin notice'} onClick={() => updateNotice(n.id, { pinned: !n.pinned })} className="grid size-8 place-items-center rounded-lg text-muted hover:bg-gray-100 hover:text-ink">{n.pinned ? <PinOff className="size-4" /> : <Pin className="size-4" />}</button>
@@ -108,7 +108,7 @@ export default function Notice() {
                   <button type="button" aria-label="Delete notice" onClick={() => setDeleting(n)} className="grid size-8 place-items-center rounded-lg text-muted hover:bg-red-50 hover:text-red-600"><Trash2 className="size-4" /></button>
                 </div>
               </div>
-              <h3 className="mt-3 text-[15px] font-semibold text-ink">{n.title}</h3>
+              <h2 className="mt-3 text-[15px] font-semibold text-ink">{n.title}</h2>
               <p className="mt-1.5 text-[13px] leading-relaxed whitespace-pre-line text-muted">{n.body}</p>
               <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-line pt-3 text-xs text-muted">
                 <span className="inline-flex items-center gap-1.5"><Users className="size-3.5" />{n.audience}</span>

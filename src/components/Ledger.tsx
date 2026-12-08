@@ -78,7 +78,7 @@ export function Ledger({ kind, title, description, categories, icon }: LedgerPro
         actions={<><Button variant="secondary" icon={Download} disabled={!visible.length} onClick={exportCsv}>Export</Button><Button icon={Plus} onClick={() => setAdding(true)}>Add {kind}</Button></>}
       />
 
-      <div className="grid grid-cols-1 gap-5 sm:grid-cols-3">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-5 [&>*:last-child]:col-span-2 sm:[&>*:last-child]:col-span-1">
         <StatCard label={`Total ${kind} · ${formatMonth(month, 'short')}`} value={formatTaka(total)} icon={icon} delta={percentChange(total, previousTotal)} hint="vs previous month" tone={kind === 'income' ? 'brand' : 'rose'} />
         <StatCard label="Entries" value={String(monthItems.length)} icon={Receipt} tone="sky" hint={formatMonth(month)} />
         <StatCard label="Largest category" value={byCategory[0]?.c ?? '—'} icon={icon} tone="amber" hint={byCategory[0] ? formatTaka(byCategory[0].v) : 'No entries yet'} />
@@ -134,21 +134,21 @@ export function Ledger({ kind, title, description, categories, icon }: LedgerPro
           <EmptyState icon={Receipt} title="No entries" body={monthItems.length ? 'Nothing matches your filters.' : `No ${kind} recorded in ${formatMonth(month)}.`} action={<Button icon={Plus} onClick={() => setAdding(true)}>Add {kind}</Button>} />
         ) : (
           <>
-            <div className="overflow-x-auto">
-              <table className="table-base">
-                <thead><tr><th>Date</th><th>Description</th><th>Category</th><th>Method</th><th className="text-right">Amount</th><th className="w-20" /></tr></thead>
+            <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Table">
+              <table className="table-base table-stack">
+                <thead><tr><th>Date</th><th>Description</th><th>Category</th><th>Method</th><th className="text-right">Amount</th><th className="w-20"><span className="sr-only">Actions</span></th></tr></thead>
                 <tbody>
                   {visible.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE).map((t) => (
                     <tr key={t.id} className="group">
-                      <td className="text-muted">{formatDate(t.date)}</td>
-                      <td><p className="font-semibold">{t.title}</p><p className="text-xs text-muted">{t.id} · by {t.by}{t.txnId ? ` · TrxID ${t.txnId}` : ''}</p></td>
-                      <td><Badge tone="gray">{t.category}</Badge></td>
-                      <td><Badge tone={METHOD_TONE[t.method]}>{t.method}</Badge></td>
-                      <td className={`text-right font-semibold tabular-nums ${kind === 'income' ? 'text-emerald-600' : 'text-red-600'}`}>{kind === 'income' ? '+' : '−'}{formatTaka(t.amount)}</td>
-                      <td>
-                        <div className="flex justify-end gap-1 opacity-100 transition sm:opacity-0 sm:group-hover:opacity-100">
-                          {kind === 'income' && <button type="button" aria-label="Print receipt" title="Print receipt" onClick={() => printReceipt(t, settings, students.find((s) => s.id === t.studentId))} className="grid size-8 place-items-center rounded-lg text-muted hover:bg-gray-100 hover:text-ink"><Printer className="size-4" /></button>}
-                          <button type="button" aria-label="Delete entry" title="Delete" onClick={() => setDeleting(t)} className="grid size-8 place-items-center rounded-lg text-muted hover:bg-red-50 hover:text-red-600"><Trash2 className="size-4" /></button>
+                      <td data-label="Date" className="text-muted">{formatDate(t.date)}</td>
+                      <td className="cell-primary"><p className="font-semibold">{t.title}</p><p className="text-xs text-muted">{t.id} · by {t.by}{t.txnId ? ` · TrxID ${t.txnId}` : ''}</p></td>
+                      <td data-label="Category"><Badge tone="gray">{t.category}</Badge></td>
+                      <td data-label="Method"><Badge tone={METHOD_TONE[t.method]}>{t.method}</Badge></td>
+                      <td data-label="Amount" className={`text-right font-semibold tabular-nums ${kind === 'income' ? 'text-emerald-700' : 'text-red-600'}`}>{kind === 'income' ? '+' : '−'}{formatTaka(t.amount)}</td>
+                      <td className="cell-check">
+                        <div className="flex justify-end gap-1 transition [@media(hover:hover)_and_(width>=48rem)]:opacity-0 [@media(hover:hover)_and_(width>=48rem)]:group-hover:opacity-100 group-focus-within:opacity-100">
+                          {kind === 'income' && <button type="button" aria-label="Print receipt" title="Print receipt" onClick={() => printReceipt(t, settings, students.find((s) => s.id === t.studentId))} className="grid size-10 place-items-center rounded-lg text-muted hover:bg-gray-100 hover:text-ink md:size-8"><Printer className="size-4" /></button>}
+                          <button type="button" aria-label="Delete entry" title="Delete" onClick={() => setDeleting(t)} className="grid size-10 place-items-center rounded-lg text-muted hover:bg-red-50 hover:text-red-600 md:size-8"><Trash2 className="size-4" /></button>
                         </div>
                       </td>
                     </tr>

@@ -202,7 +202,7 @@ function NotificationsMenu() {
   const items = useMemo<Notification[]>(() => {
     const list: Notification[] = []
     transactions.filter((t) => t.kind === 'income' && t.studentId).slice(0, 4).forEach((t) => list.push({
-      id: t.id, icon: Banknote, tone: 'bg-emerald-50 text-emerald-600', title: t.category === 'Admission fee' ? 'Admission fee received' : 'Fee payment received',
+      id: t.id, icon: Banknote, tone: 'bg-emerald-50 text-emerald-700', title: t.category === 'Admission fee' ? 'Admission fee received' : 'Fee payment received',
       body: `${t.title.split('— ')[1] ?? ''} paid ${formatTaka(t.amount)} via ${t.method}`, at: `${t.date}T12:00:00`, to: '/income',
     }))
     ;[...students].sort((a, b) => b.admissionDate.localeCompare(a.admissionDate)).slice(0, 2).forEach((s) => list.push({
@@ -211,7 +211,7 @@ function NotificationsMenu() {
     live.filter((l) => l.status === 'live').forEach((l) => list.push({
       id: `live-${l.id}`, icon: MonitorPlay, tone: 'bg-red-50 text-red-600', title: 'Class is live', body: l.title, at: l.startedAt ?? l.startsAt, to: '/live-class',
     }))
-    if (smsBalance < 500) list.push({ id: 'sms-low', icon: MessageSquare, tone: 'bg-amber-50 text-amber-600', title: 'SMS balance low', body: `Only ${smsBalance} credits remaining`, at: new Date().toISOString(), to: '/sms-buy' })
+    if (smsBalance < 500) list.push({ id: 'sms-low', icon: MessageSquare, tone: 'bg-amber-50 text-amber-700', title: 'SMS balance low', body: `Only ${smsBalance} credits remaining`, at: new Date().toISOString(), to: '/sms-buy' })
     return list.sort((a, b) => b.at.localeCompare(a.at)).slice(0, 7)
   }, [transactions, students, smsBalance, live])
 
@@ -270,7 +270,8 @@ function ProfileMenu({ onSignOut }: { onSignOut: () => void }) {
   return (
     <div ref={ref} className="relative">
       <button type="button" onClick={() => setOpen(!open)} aria-expanded={open} aria-haspopup="menu" className="flex items-center gap-2.5 rounded-lg p-1 pr-2 transition hover:bg-gray-100">
-        <span className="grid size-9 place-items-center rounded-lg bg-gradient-to-br from-emerald-500 to-teal-600 text-xs font-bold text-white">{initials(settings.adminName)}</span>
+        <span aria-hidden className="grid size-9 place-items-center rounded-lg bg-gradient-to-br from-emerald-500 to-teal-600 text-xs font-bold text-white">{initials(settings.adminName)}</span>
+        <span className="sr-only">Account menu</span>
         <span className="hidden text-left leading-tight md:block">
           <span className="block text-[13px] font-semibold text-ink">{settings.adminName}</span>
           <span className="block text-[11px] text-muted">{settings.adminRole}</span>
