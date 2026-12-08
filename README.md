@@ -9,6 +9,7 @@ cd edupilot
 npm install
 npm run dev        # http://localhost:5730
 npm run build      # type-check + production build into dist/
+npm test           # unit tests for fees, attendance, SMS credits and undo
 ```
 
 ## Screens (sidebar order)

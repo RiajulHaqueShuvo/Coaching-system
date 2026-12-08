@@ -31,8 +31,8 @@ export interface Student {
   course: string
   courseClass: string
   active: boolean
-  /** Attendance % carried over from before this system was used. */
-  attendanceBase: number
+  /** Attendance % carried over from before this system was used; absent for students admitted here. */
+  attendanceBase?: number
 }
 
 export interface Transaction {

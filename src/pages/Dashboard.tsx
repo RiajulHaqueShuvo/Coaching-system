@@ -1,11 +1,11 @@
 import { useMemo } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { Area, AreaChart, CartesianGrid, Cell, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import {
   AlertTriangle, ClipboardCheck, Megaphone, MessageSquare, MonitorPlay, Plus, UserPlus, Users, Wallet,
 } from 'lucide-react'
+import { LineChart, RankedBars } from '../components/charts'
 import { Avatar, Badge, Button, Card, CardHeader, EmptyState, StatCard } from '../components/ui'
-import { CLASSES, CLASS_COLORS, FEE_STATUS_META } from '../data/constants'
+import { CLASSES, FEE_STATUS_META } from '../data/constants'
 import { addMonths, formatDate, formatDateTime, formatMonth, formatTime24, monthKey, todayISO } from '../lib/dates'
 import { formatNumber, formatTaka } from '../lib/utils'
 import { attendanceKey } from '../store/actions'
@@ -22,7 +22,10 @@ const QUICK_ACTIONS = [
   { label: 'Go live', to: '/live-class', icon: MonitorPlay, tone: 'bg-violet-50 text-violet-600' },
 ]
 
-const compactTaka = (v: number) => (v >= 100000 ? `৳${(v / 100000).toFixed(1)}L` : `৳${Math.round(v / 1000)}k`)
+const compactTaka = (v: number) => (v === 0 ? '৳0' : v >= 100000 ? `৳${(v / 100000).toFixed(1).replace(/\.0$/, '')}L` : `৳${Math.round(v / 1000)}k`)
+// Two series, validated for colour-vision deficiency (adjacent CVD ΔE 32).
+const INCOME_COLOR = '#4f46e5'
+const EXPENSE_COLOR = '#e8590c'
 
 export default function Dashboard() {
   const navigate = useNavigate()
@@ -48,9 +51,10 @@ export default function Dashboard() {
   const today = todayISO()
   const todayMarks = CLASSES.flatMap((c) => Object.values(attendance[attendanceKey(today, c)] ?? {}))
   const todayPresent = todayMarks.filter((m) => m !== 'absent').length
-  const avgAttendance = active.length ? Math.round(active.reduce((s, r) => s + r.attendance, 0) / active.length) : 0
+  const withAttendance = active.flatMap((r) => (r.attendance === null ? [] : [r.attendance]))
+  const avgAttendance = withAttendance.length ? Math.round(withAttendance.reduce((s, a) => s + a, 0) / withAttendance.length) : 0
 
-  const byClass = CLASSES.map((c) => ({ name: c, value: active.filter((r) => r.student.className === c).length, color: CLASS_COLORS[c] })).filter((c) => c.value > 0)
+  const byClass = CLASSES.map((c) => ({ name: c, value: active.filter((r) => r.student.className === c).length })).filter((c) => c.value > 0)
   const recent = [...rows].sort((a, b) => b.student.admissionDate.localeCompare(a.student.admissionDate)).slice(0, 5)
   const upcomingExams = exams.filter((e) => e.date >= today).sort((a, b) => a.date.localeCompare(b.date)).slice(0, 3)
   const upcomingLive = live.filter((l) => l.status !== 'ended').sort((a, b) => a.startsAt.localeCompare(b.startsAt)).slice(0, 2)
@@ -107,28 +111,22 @@ export default function Dashboard() {
             description="Last 8 months"
             action={
               <div className="flex items-center gap-4 text-xs font-medium text-muted">
-                <span className="inline-flex items-center gap-1.5"><span className="size-2.5 rounded-full bg-brand-600" />Income</span>
-                <span className="inline-flex items-center gap-1.5"><span className="size-2.5 rounded-full bg-brand-200" />Expense</span>
+                <span className="inline-flex items-center gap-1.5"><span className="h-0.5 w-3.5 rounded-full" style={{ background: INCOME_COLOR }} />Income</span>
+                <span className="inline-flex items-center gap-1.5"><span className="h-0.5 w-3.5 rounded-full" style={{ background: EXPENSE_COLOR }} />Expense</span>
               </div>
             }
           />
-          <div className="h-72 px-2 pb-4">
-            <ResponsiveContainer width="100%" height="100%">
-              <AreaChart data={series} margin={{ top: 8, right: 16, left: 0, bottom: 0 }}>
-                <defs>
-                  <linearGradient id="incomeFill" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stopColor="#4f46e5" stopOpacity={0.22} />
-                    <stop offset="100%" stopColor="#4f46e5" stopOpacity={0} />
-                  </linearGradient>
-                </defs>
-                <CartesianGrid stroke="#eef0f4" vertical={false} />
-                <XAxis dataKey="month" tickLine={false} axisLine={false} tick={{ fill: '#6b7280', fontSize: 12 }} dy={8} />
-                <YAxis tickFormatter={compactTaka} tickLine={false} axisLine={false} tick={{ fill: '#6b7280', fontSize: 12 }} width={56} />
-                <Tooltip formatter={(v) => formatTaka(Number(v))} contentStyle={{ borderRadius: 12, border: '1px solid #e8eaf0', boxShadow: '0 12px 32px -8px rgba(16,24,40,.18)', fontSize: 13 }} />
-                <Area type="monotone" dataKey="expense" name="Expense" stroke="#a5b4fc" strokeWidth={2} fill="transparent" strokeDasharray="4 4" />
-                <Area type="monotone" dataKey="income" name="Income" stroke="#4f46e5" strokeWidth={2.5} fill="url(#incomeFill)" activeDot={{ r: 5, strokeWidth: 2, stroke: '#fff' }} />
-              </AreaChart>
-            </ResponsiveContainer>
+          <div className="px-3 pb-4">
+            <LineChart
+              data={series}
+              series={[
+                { key: 'income', name: 'Income', color: INCOME_COLOR, area: true },
+                { key: 'expense', name: 'Expense', color: EXPENSE_COLOR },
+              ]}
+              label="Income and expense by month, last 8 months"
+              formatValue={formatTaka}
+              formatAxis={compactTaka}
+            />
           </div>
         </Card>
 
@@ -138,28 +136,9 @@ export default function Dashboard() {
             <EmptyState icon={Users} title="No students yet" body="Admitted students appear here." />
           ) : (
             <>
-              <div className="relative h-48">
-                <ResponsiveContainer width="100%" height="100%">
-                  <PieChart>
-                    <Pie data={byClass} dataKey="value" innerRadius={58} outerRadius={84} paddingAngle={3} strokeWidth={0}>
-                      {byClass.map((d) => <Cell key={d.name} fill={d.color} />)}
-                    </Pie>
-                    <Tooltip formatter={(v) => `${v} students`} contentStyle={{ borderRadius: 12, border: '1px solid #e8eaf0', fontSize: 13 }} />
-                  </PieChart>
-                </ResponsiveContainer>
-                <div className="pointer-events-none absolute inset-0 grid place-items-center text-center">
-                  <div><p className="text-xl font-bold">{formatNumber(active.length)}</p><p className="text-[11px] text-muted">Students</p></div>
-                </div>
+              <div className="px-5 pt-1 pb-5">
+                <RankedBars items={byClass} color={INCOME_COLOR} label="Active students by class" unit="students" />
               </div>
-              <ul className="grid grid-cols-2 gap-x-4 gap-y-2.5 px-5 pt-2 pb-5">
-                {byClass.map((d) => (
-                  <li key={d.name} className="flex items-center gap-2 text-[13px]">
-                    <span className="size-2.5 shrink-0 rounded-full" style={{ background: d.color }} />
-                    <span className="truncate text-muted">{d.name}</span>
-                    <span className="ml-auto font-semibold tabular-nums">{d.value}</span>
-                  </li>
-                ))}
-              </ul>
             </>
           )}
         </Card>

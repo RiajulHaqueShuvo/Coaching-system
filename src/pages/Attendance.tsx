@@ -4,11 +4,14 @@ import { Avatar, Button, Card, EmptyState, PageHeader, SearchInput, Select, Stat
 import { CLASSES } from '../data/constants'
 import { parseISODate, todayISO } from '../lib/dates'
 import { useToast } from '../lib/toast'
+import { smsCredits } from '../lib/sms'
 import { cn } from '../lib/utils'
 import { attendanceKey, InsufficientCreditsError, saveAttendance, sendSms } from '../store/actions'
 import { useStudentRows } from '../store/hooks'
 import { useDB } from '../store/store'
 import type { AttendanceMark } from '../store/types'
+
+const ABSENT_MESSAGE = 'Dear Guardian, your child was absent from class today. Please contact us if anything is wrong.'
 
 const MARKS: { value: AttendanceMark; label: string; active: string }[] = [
   { value: 'present', label: 'Present', active: 'bg-emerald-500 text-white border-emerald-500' },
@@ -71,9 +74,9 @@ export default function Attendance() {
         sendSms({
           title: 'Absent alert',
           audience: `${absentees.length} guardian(s) · ${parseISODate(date).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}`,
-          message: 'Dear Guardian, your child was absent from class today. Please contact us if anything is wrong.',
+          message: ABSENT_MESSAGE,
           recipients: absentees.length,
-          credits: absentees.length,
+          credits: smsCredits(ABSENT_MESSAGE, absentees.length),
         })
         smsNote = ` SMS sent to ${absentees.length} guardian(s).`
       } catch (error) {
@@ -131,7 +134,7 @@ export default function Attendance() {
                 <Avatar name={s.name} src={s.photo} size="sm" />
                 <div className="min-w-0 flex-1">
                   <p className="text-sm font-semibold">{s.name}</p>
-                  <p className="text-xs text-muted">{s.className} · {s.classTime} · {pct}% overall</p>
+                  <p className="text-xs text-muted">{s.className} · {s.classTime} · {pct === null ? 'new student' : `${pct}% overall`}</p>
                 </div>
                 <div role="radiogroup" aria-label={`Attendance for ${s.name}`} className="flex gap-1.5">
                   {MARKS.map((m) => (

@@ -126,7 +126,7 @@ export default function LiveRecord() {
         onClose={() => setDeleting(null)}
         title="Delete this recording?"
         description={deleting?.title}
-        footer={<><Button variant="secondary" onClick={() => setDeleting(null)}>Cancel</Button><Button variant="danger" icon={Trash2} onClick={() => { if (deleting) deleteRecording(deleting.id); setDeleting(null); toast({ tone: 'success', title: 'Recording deleted', description: deleting ? `${formatSize(deleting.sizeMb)} freed` : undefined }) }}>Delete</Button></>}
+        footer={<><Button variant="secondary" onClick={() => setDeleting(null)}>Cancel</Button><Button variant="danger" icon={Trash2} onClick={() => { if (deleting) { const undo = deleteRecording(deleting.id); toast({ tone: 'success', title: 'Recording deleted', description: `${formatSize(deleting.sizeMb)} freed`, action: { label: 'Undo', onClick: undo } }) } setDeleting(null) }}>Delete</Button></>}
       >
         <p className="text-sm text-muted">Students will no longer be able to watch it. This cannot be undone.</p>
       </Modal>

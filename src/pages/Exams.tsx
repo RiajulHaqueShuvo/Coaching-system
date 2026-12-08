@@ -180,7 +180,7 @@ export default function Exams() {
         onClose={() => setDeleting(null)}
         title="Delete this exam?"
         description={deleting ? `${deleting.name} and any marks entered for it will be removed.` : undefined}
-        footer={<><Button variant="secondary" onClick={() => setDeleting(null)}>Cancel</Button><Button variant="danger" icon={Trash2} onClick={() => { if (deleting) { deleteExam(deleting.id); toast({ tone: 'success', title: 'Exam deleted' }) } setDeleting(null) }}>Delete</Button></>}
+        footer={<><Button variant="secondary" onClick={() => setDeleting(null)}>Cancel</Button><Button variant="danger" icon={Trash2} onClick={() => { if (deleting) { const undo = deleteExam(deleting.id); toast({ tone: 'success', title: 'Exam deleted', action: { label: 'Undo', onClick: undo } }) } setDeleting(null) }}>Delete</Button></>}
       >
         <p className="text-sm text-muted">This cannot be undone.</p>
       </Modal>

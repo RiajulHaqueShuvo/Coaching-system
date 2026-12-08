@@ -5,6 +5,7 @@ import { Badge, Button, Card, CardHeader, EmptyState, Field, PageHeader, Segment
 import { CLASSES } from '../data/constants'
 import { formatDateTime } from '../lib/dates'
 import { useToast } from '../lib/toast'
+import { smsParts } from '../lib/sms'
 import { formatNumber } from '../lib/utils'
 import { sendSms } from '../store/actions'
 import { useStudentRows } from '../store/hooks'
@@ -16,15 +17,6 @@ const TEMPLATES = [
   { name: 'Exam notice', body: 'The next weekly model test is this Friday at 10:00 AM. Please arrive 15 minutes early. - EduPilot' },
   { name: 'ছুটির নোটিশ', body: 'প্রিয় অভিভাবক, আগামীকাল কোচিং বন্ধ থাকবে। পরদিন থেকে নিয়মিত ক্লাস চলবে। — এডুপাইলট কোচিং' },
 ]
-
-/** Carrier rules: GSM-7 = 160 chars (153 per part when split); Unicode, e.g. Bangla = 70 (67 per part). */
-export function smsParts(text: string) {
-  const unicode = /[^\x00-\x7F]/.test(text)
-  const single = unicode ? 70 : 160
-  const multi = unicode ? 67 : 153
-  const parts = text.length === 0 ? 0 : text.length <= single ? 1 : Math.ceil(text.length / multi)
-  return { unicode, parts, limit: parts <= 1 ? single : parts * multi }
-}
 
 type Audience = 'due' | 'class' | 'all' | 'selected'
 

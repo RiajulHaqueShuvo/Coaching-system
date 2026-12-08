@@ -92,7 +92,7 @@ export default function LiveClass() {
                   <div className="flex gap-1.5">
                     <Button size="sm" variant="secondary" icon={Copy} onClick={() => copyLink(s.id)}>Link</Button>
                     <Button size="sm" icon={Play} onClick={() => start(s)}>Start now</Button>
-                    <button type="button" aria-label={`Cancel ${s.title}`} onClick={() => { deleteLiveSession(s.id); toast({ tone: 'success', title: 'Class cancelled' }) }} className="grid size-9 place-items-center rounded-lg text-muted hover:bg-red-50 hover:text-red-600"><Trash2 className="size-4" /></button>
+                    <button type="button" aria-label={`Cancel ${s.title}`} onClick={() => { const undo = deleteLiveSession(s.id); toast({ tone: 'success', title: 'Class cancelled', action: { label: 'Undo', onClick: undo } }) }} className="grid size-9 place-items-center rounded-lg text-muted hover:bg-red-50 hover:text-red-600"><Trash2 className="size-4" /></button>
                   </div>
                 ) : (
                   <span className="text-xs text-muted">{s.attendees}/{s.capacity} attended</span>

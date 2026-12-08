@@ -4,6 +4,7 @@ import { Badge, Button, Card, EmptyState, Field, Modal, PageHeader, Segmented, S
 import { timeAgo } from '../lib/dates'
 import { useToast } from '../lib/toast'
 import { cn } from '../lib/utils'
+import { smsCredits } from '../lib/sms'
 import { deleteNotice, InsufficientCreditsError, markAllNoticesRead, publishNotice, sendSms, updateNotice } from '../store/actions'
 import { useDB } from '../store/store'
 import type { Notice as NoticeItem, Student } from '../store/types'
@@ -60,9 +61,8 @@ export default function Notice() {
     if (draft.sms) {
       const match = AUDIENCES.find((a) => a.label === draft.audience)?.match ?? (() => true)
       const recipients = students.filter((s) => s.active && match(s)).length
-      const parts = /[^\x00-\x7F]/.test(draft.title) ? Math.ceil(draft.title.length / 67) : Math.ceil(draft.title.length / 153)
       try {
-        sendSms({ title: `Notice: ${draft.title.trim()}`, audience: draft.audience, message: draft.title.trim(), recipients, credits: recipients * Math.max(1, parts) })
+        sendSms({ title: `Notice: ${draft.title.trim()}`, audience: draft.audience, message: draft.title.trim(), recipients, credits: smsCredits(draft.title.trim(), recipients) })
         smsNote = ` SMS sent to ${recipients} guardians.`
       } catch (error) {
         if (error instanceof InsufficientCreditsError) smsNote = ' SMS not sent: not enough credits.'
@@ -146,7 +146,7 @@ export default function Notice() {
         onClose={() => setDeleting(null)}
         title="Delete this notice?"
         description={deleting?.title}
-        footer={<><Button variant="secondary" onClick={() => setDeleting(null)}>Cancel</Button><Button variant="danger" icon={Trash2} onClick={() => { if (deleting) deleteNotice(deleting.id); setDeleting(null); toast({ tone: 'success', title: 'Notice deleted' }) }}>Delete</Button></>}
+        footer={<><Button variant="secondary" onClick={() => setDeleting(null)}>Cancel</Button><Button variant="danger" icon={Trash2} onClick={() => { if (deleting) { const undo = deleteNotice(deleting.id); toast({ tone: 'success', title: 'Notice deleted', action: { label: 'Undo', onClick: undo } }) } setDeleting(null) }}>Delete</Button></>}
       >
         <p className="text-sm text-muted">It will be removed from the notice board. This cannot be undone.</p>
       </Modal>

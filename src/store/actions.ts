@@ -1,7 +1,7 @@
 import { todayISO } from '../lib/dates'
 import { getState, setState } from './store'
 import type {
-  AttendanceMark, Exam, LiveSession, Notice, PaymentMethod, Recording, Settings, SmsCampaign, Student, Transaction,
+  AttendanceMark, Database, Exam, LiveSession, Notice, PaymentMethod, Recording, Settings, SmsCampaign, Student, Transaction,
 } from './types'
 import { RECORDING_HUES } from '../data/constants'
 
@@ -9,6 +9,29 @@ import { RECORDING_HUES } from '../data/constants'
 
 const uid = (prefix: string) => `${prefix}-${Date.now().toString(36).toUpperCase()}${Math.floor(Math.random() * 36 ** 2).toString(36).toUpperCase()}`
 const adminName = () => getState().settings.adminName
+
+/* ───────────────────────── Undoable deletes ───────────────────────── */
+
+/** Puts a deleted record back exactly where it was. Calling it twice is harmless. */
+export type Undo = () => void
+
+type ListKey = 'students' | 'transactions' | 'exams' | 'notices' | 'liveSessions' | 'recordings'
+type Item<K extends ListKey> = Database[K][number]
+
+function removeItem<K extends ListKey>(key: K, id: string): { item?: Item<K>; undo: Undo } {
+  const list = getState()[key] as Item<K>[]
+  const index = list.findIndex((x) => x.id === id)
+  if (index === -1) return { undo: () => {} }
+  const item = list[index]
+  setState((db) => ({ ...db, [key]: (db[key] as Item<K>[]).filter((x) => x.id !== id) }))
+  const undo = () => setState((db) => {
+    const current = db[key] as Item<K>[]
+    if (current.some((x) => x.id === id)) return db
+    const at = Math.min(index, current.length)
+    return { ...db, [key]: [...current.slice(0, at), item, ...current.slice(at)] }
+  })
+  return { item, undo }
+}
 
 /* ───────────────────────── Students & admission ───────────────────────── */
 
@@ -21,7 +44,7 @@ export type NewStudent = Omit<Student, 'id' | 'active' | 'attendanceBase'>
 /** Creates the student and books the admission fee as income in one step. */
 export function admitStudent(input: NewStudent, method: PaymentMethod = 'Cash'): Student {
   const id = nextRegistrationId()
-  const student: Student = { ...input, id, active: true, attendanceBase: 100 }
+  const student: Student = { ...input, id, active: true }
   setState((db) => ({
     ...db,
     regCounter: db.regCounter + 1,
@@ -42,8 +65,8 @@ export function setStudentActive(id: string, active: boolean): void {
 }
 
 /** Hard delete keeps payments (they are part of the accounts) but removes the student record. */
-export function deleteStudent(id: string): void {
-  setState((db) => ({ ...db, students: db.students.filter((s) => s.id !== id) }))
+export function deleteStudent(id: string): Undo {
+  return removeItem('students', id).undo
 }
 
 /* ───────────────────────── Money ───────────────────────── */
@@ -64,8 +87,8 @@ export function addTransaction(input: Omit<Transaction, 'id' | 'by'>): Transacti
   return t
 }
 
-export function deleteTransaction(id: string): void {
-  setState((db) => ({ ...db, transactions: db.transactions.filter((t) => t.id !== id) }))
+export function deleteTransaction(id: string): Undo {
+  return removeItem('transactions', id).undo
 }
 
 /* ───────────────────────── Exams ───────────────────────── */
@@ -80,11 +103,17 @@ export function updateExam(id: string, patch: Partial<Exam>): void {
   setState((db) => ({ ...db, exams: db.exams.map((e) => (e.id === id ? { ...e, ...patch } : e)) }))
 }
 
-export function deleteExam(id: string): void {
+export function deleteExam(id: string): Undo {
+  const savedResults = getState().results[id]
+  const { undo } = removeItem('exams', id)
   setState((db) => {
     const { [id]: _removed, ...results } = db.results
-    return { ...db, exams: db.exams.filter((e) => e.id !== id), results }
+    return { ...db, results }
   })
+  return () => {
+    undo()
+    if (savedResults) setState((db) => ({ ...db, results: { ...db.results, [id]: savedResults } }))
+  }
 }
 
 export function saveResults(examId: string, marks: Record<string, number>): void {
@@ -137,8 +166,8 @@ export function updateNotice(id: string, patch: Partial<Notice>): void {
   setState((db) => ({ ...db, notices: db.notices.map((n) => (n.id === id ? { ...n, ...patch } : n)) }))
 }
 
-export function deleteNotice(id: string): void {
-  setState((db) => ({ ...db, notices: db.notices.filter((n) => n.id !== id) }))
+export function deleteNotice(id: string): Undo {
+  return removeItem('notices', id).undo
 }
 
 export function markAllNoticesRead(): void {
@@ -181,8 +210,8 @@ export function endLiveClass(id: string): Recording | undefined {
   return recording
 }
 
-export function deleteLiveSession(id: string): void {
-  setState((db) => ({ ...db, liveSessions: db.liveSessions.filter((s) => s.id !== id) }))
+export function deleteLiveSession(id: string): Undo {
+  return removeItem('liveSessions', id).undo
 }
 
 export function addRecording(input: Omit<Recording, 'id' | 'hue' | 'views'>): void {
@@ -196,8 +225,8 @@ export function updateRecording(id: string, patch: Partial<Recording>): void {
   setState((db) => ({ ...db, recordings: db.recordings.map((r) => (r.id === id ? { ...r, ...patch } : r)) }))
 }
 
-export function deleteRecording(id: string): void {
-  setState((db) => ({ ...db, recordings: db.recordings.filter((r) => r.id !== id) }))
+export function deleteRecording(id: string): Undo {
+  return removeItem('recordings', id).undo
 }
 
 /* ───────────────────────── Settings & subscription ───────────────────────── */

@@ -11,6 +11,7 @@ import { useToast } from '../lib/toast'
 import { cn, formatTaka } from '../lib/utils'
 import { deleteStudent, setStudentActive } from '../store/actions'
 import { useStudentRows, type StudentRow } from '../store/hooks'
+import { formatAttendance } from '../store/selectors'
 import { useDB } from '../store/store'
 
 type StatusFilter = 'all' | 'active' | 'inactive' | 'due'
@@ -75,7 +76,7 @@ export default function Students() {
       ['Registration ID', 'Name', 'Class', 'Class time', 'Subjects', 'Phone', 'Guardian', 'Guardian phone', 'School', 'Monthly fee', 'Fee status', 'Attendance %', 'Admitted', 'Active'],
       list.map(({ student: s, status: fee, attendance }) => [
         s.id, s.name, s.className, s.classTime, s.subjects.join(' / '), s.phone, s.guardianName, s.guardianPhone1, s.school,
-        s.monthlyFee, FEE_STATUS_META[fee].label, attendance, s.admissionDate, s.active ? 'Yes' : 'No',
+        s.monthlyFee, FEE_STATUS_META[fee].label, attendance ?? '', s.admissionDate, s.active ? 'Yes' : 'No',
       ]),
     )
     toast({ tone: 'success', title: 'Export ready', description: `${list.length} students saved as a CSV file (opens in Excel).` })
@@ -83,9 +84,9 @@ export default function Students() {
 
   const confirmDelete = () => {
     if (!deleting) return
-    deleteStudent(deleting.student.id)
+    const undo = deleteStudent(deleting.student.id)
     setSelected((prev) => { const next = new Set(prev); next.delete(deleting.student.id); return next })
-    toast({ tone: 'success', title: 'Student deleted', description: `${deleting.student.name}. Their payments stay in Income.` })
+    toast({ tone: 'success', title: 'Student deleted', description: `${deleting.student.name}. Their payments stay in Income.`, action: { label: 'Undo', onClick: undo } })
     setDeleting(null)
   }
 
@@ -180,8 +181,14 @@ export default function Students() {
                     <td data-label="Guardian"><p className="text-ink-soft">{s.guardianName}</p><p className="text-xs text-muted">{s.guardianPhone1}</p></td>
                     <td data-label="Attendance" className="min-w-32">
                       <div className="flex items-center gap-2">
-                        <ProgressBar label={`${s.name} attendance`} value={attendance} tone={attendance >= 85 ? 'green' : attendance >= 75 ? 'amber' : 'red'} />
-                        <span className="w-9 text-xs font-semibold tabular-nums">{attendance}%</span>
+                        {attendance === null ? (
+                          <span className="text-xs text-muted">No roll call yet</span>
+                        ) : (
+                          <>
+                            <ProgressBar label={`${s.name} attendance`} value={attendance} tone={attendance >= 85 ? 'green' : attendance >= 75 ? 'amber' : 'red'} />
+                            <span className="w-9 text-xs font-semibold tabular-nums">{attendance}%</span>
+                          </>
+                        )}
                       </div>
                     </td>
                     <td data-label="This month">
@@ -262,7 +269,7 @@ function StudentProfile({ row, results, exams }: { row: StudentRow; results: Rec
         {[
           ['Guardian', s.guardianName], ['Guardian phone', s.guardianPhone1], ['Student phone', s.phone], ['School', s.school],
           ['Subjects', s.subjects.join(', ')], ['Course', s.course], ['Admitted', formatDate(s.admissionDate)], ['Monthly fee', formatTaka(s.monthlyFee)],
-          ['This month', `${FEE_STATUS_META[status].label}${due ? ` · ${formatTaka(due)} due` : ''}`], ['Attendance', `${attendance}%`],
+          ['This month', `${FEE_STATUS_META[status].label}${due ? ` · ${formatTaka(due)} due` : ''}`], ['Attendance', formatAttendance(attendance)],
         ].map(([k, v]) => (
           <div key={k}><dt className="text-muted">{k}</dt><dd className="mt-0.5 font-semibold break-words text-ink">{v || '—'}</dd></div>
         ))}

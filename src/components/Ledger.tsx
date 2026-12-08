@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
-import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { ChevronLeft, ChevronRight, Download, Plus, Printer, Receipt, Trash2, type LucideIcon } from 'lucide-react'
+import { ColumnChart } from './charts'
 import { AffixInput, Badge, Button, Card, CardHeader, EmptyState, Field, Modal, PageHeader, SearchInput, Select, StatCard } from './ui'
 import { PAYMENT_METHODS } from '../data/constants'
 import { addMonths, formatDate, formatMonth, monthKey, todayISO } from '../lib/dates'
@@ -56,7 +56,7 @@ export function Ledger({ kind, title, description, categories, icon }: LedgerPro
     .filter((x) => x.v > 0)
     .sort((a, b) => b.v - a.v)
   const series = useMemo(() => monthlySeries(allTransactions), [allTransactions])
-  const accent = kind === 'income' ? '#4f46e5' : '#f43f5e'
+  const accent = kind === 'income' ? '#4f46e5' : '#e8590c'
   const isCurrentMonth = month === monthKey()
 
   const shiftMonth = (delta: number) => {
@@ -86,17 +86,19 @@ export function Ledger({ kind, title, description, categories, icon }: LedgerPro
 
       <div className="mt-6 grid grid-cols-1 gap-6 xl:grid-cols-3">
         <Card className="xl:col-span-2">
-          <CardHeader title={`Monthly ${kind}`} description="Last 8 months · click a bar to open that month" />
-          <div className="h-64 px-2 pb-4">
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={series} margin={{ top: 4, right: 16, left: 0, bottom: 0 }}>
-                <CartesianGrid stroke="#eef0f4" vertical={false} />
-                <XAxis dataKey="month" tickLine={false} axisLine={false} tick={{ fill: '#6b7280', fontSize: 12 }} dy={8} />
-                <YAxis tickFormatter={(v) => `৳${Math.round(Number(v) / 1000)}k`} tickLine={false} axisLine={false} tick={{ fill: '#6b7280', fontSize: 12 }} width={56} />
-                <Tooltip cursor={{ fill: '#f5f6fa' }} formatter={(v) => formatTaka(Number(v))} contentStyle={{ borderRadius: 12, border: '1px solid #e8eaf0', fontSize: 13 }} />
-                <Bar dataKey={kind} name={title} fill={accent} radius={[6, 6, 0, 0]} maxBarSize={36} className="cursor-pointer" onClick={(_data, index) => { const key = series[index]?.key; if (key) { setMonth(key); setPage(1) } }} />
-              </BarChart>
-            </ResponsiveContainer>
+          <CardHeader title={`Monthly ${kind}`} description="Last 8 months · choose a bar to open that month" />
+          <div className="px-3 pb-4">
+            <ColumnChart
+              data={series}
+              valueKey={kind}
+              name={title}
+              color={accent}
+              activeKey={month}
+              onSelect={(key) => { setMonth(key); setPage(1) }}
+              label={`${title} by month, last 8 months. Choose a month to see its entries.`}
+              formatValue={formatTaka}
+              formatAxis={(v) => (v === 0 ? '৳0' : `৳${Math.round(v / 1000)}k`)}
+            />
           </div>
         </Card>
         <Card>
@@ -177,7 +179,7 @@ export function Ledger({ kind, title, description, categories, icon }: LedgerPro
         onClose={() => setDeleting(null)}
         title="Delete this entry?"
         description={deleting ? `${deleting.title} · ${formatTaka(deleting.amount)}` : undefined}
-        footer={<><Button variant="secondary" onClick={() => setDeleting(null)}>Cancel</Button><Button variant="danger" icon={Trash2} onClick={() => { if (deleting) { deleteTransaction(deleting.id); toast({ tone: 'success', title: 'Entry deleted' }) } setDeleting(null) }}>Delete</Button></>}
+        footer={<><Button variant="secondary" onClick={() => setDeleting(null)}>Cancel</Button><Button variant="danger" icon={Trash2} onClick={() => { if (deleting) { const undo = deleteTransaction(deleting.id); toast({ tone: 'success', title: 'Entry deleted', action: { label: 'Undo', onClick: undo } }) } setDeleting(null) }}>Delete</Button></>}
       >
         <p className="text-sm text-muted">{deleting?.studentId ? 'This is a student payment. Deleting it marks that month as unpaid again.' : 'This cannot be undone.'}</p>
       </Modal>

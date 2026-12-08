@@ -9,7 +9,7 @@ export interface StudentRow {
   status: FeeStatus
   paid: number
   due: number
-  attendance: number
+  attendance: number | null
 }
 
 /** Students joined with their live fee status and attendance for a month. */

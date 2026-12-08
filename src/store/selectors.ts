@@ -24,8 +24,11 @@ export function outstandingFor(student: Student, transactions: Transaction[], mo
   return Math.max(0, student.monthlyFee - paidForMonth(transactions, student.id, month))
 }
 
-/** Attendance % from recorded roll calls, blended with the carried-over figure while history is thin. */
-export function attendancePercent(student: Student, attendance: Database['attendance']): number {
+/**
+ * Attendance % from recorded roll calls, blended with the carried-over figure while history is thin.
+ * Returns null when there is nothing to go on yet (a new student before their first roll call).
+ */
+export function attendancePercent(student: Student, attendance: Database['attendance']): number | null {
   let present = 0
   let total = 0
   for (const [key, marks] of Object.entries(attendance)) {
@@ -35,9 +38,16 @@ export function attendancePercent(student: Student, attendance: Database['attend
     total += 1
     if (mark !== 'absent') present += 1
   }
-  if (total === 0) return student.attendanceBase
+  const base = student.attendanceBase
+  if (total === 0) return base ?? null
+  if (base === undefined) return Math.round((present / total) * 100)
   const BASE_WEIGHT_DAYS = 20
-  return Math.round(((student.attendanceBase / 100) * BASE_WEIGHT_DAYS + present) / (BASE_WEIGHT_DAYS + total) * 100)
+  return Math.round(((base / 100) * BASE_WEIGHT_DAYS + present) / (BASE_WEIGHT_DAYS + total) * 100)
+}
+
+/** "87%", or an em dash when there is no attendance yet. */
+export function formatAttendance(pct: number | null): string {
+  return pct === null ? '—' : `${pct}%`
 }
 
 export function sumByMonth(transactions: Transaction[], kind: Transaction['kind'], month: string): number {
@@ -52,7 +62,7 @@ export function monthlySeries(transactions: Transaction[], count = 8) {
     const key = monthKey(d)
     return {
       key,
-      month: d.toLocaleDateString('en-GB', { month: 'short' }),
+      label: d.toLocaleDateString('en-GB', { month: 'short' }),
       income: sumByMonth(transactions, 'income', key),
       expense: sumByMonth(transactions, 'expense', key),
     }
