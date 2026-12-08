@@ -37,7 +37,7 @@ export default function Settings() {
       importBackup(await file.text())
       toast({ tone: 'success', title: tr("Backup restored"), description: file.name })
     } catch (error) {
-      toast({ tone: 'error', title: tr("Could not restore"), description: error instanceof Error ? error.message : tr("Invalid file") })
+      toast({ tone: 'error', title: tr("Could not restore"), description: tr('This file is not an EduPilot backup') })
     }
   }
 

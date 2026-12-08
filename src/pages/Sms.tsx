@@ -10,7 +10,8 @@ import { formatNumber } from '../lib/utils'
 import { sendSms } from '../store/actions'
 import { useStudentRows } from '../store/hooks'
 import { useDB } from '../store/store'
-import { tr } from '../lib/locale'
+import { tr, trData } from '../lib/locale'
+import { campaignAudience, campaignTitle } from '../lib/campaigns'
 
 const TEMPLATES = [
   { name: 'Fee reminder', body: "Dear Guardian, this month's tuition fee for your child is due. Please pay via bKash/Nagad or at the front desk. - EduPilot Coaching" },
@@ -31,7 +32,7 @@ export default function Sms() {
   const preselected = useMemo(() => (params.get('to') ?? '').split(',').filter(Boolean), [params])
   const [audience, setAudience] = useState<Audience>(preselected.length ? 'selected' : 'due')
   const [className, setClassName] = useState('Class 10')
-  const [message, setMessage] = useState(TEMPLATES[0].body)
+  const [message, setMessage] = useState(() => trData(TEMPLATES[0].body))
   const [sending, setSending] = useState(false)
 
   // Each recipient is a guardian's primary phone; a guardian with two children still gets two messages.
@@ -51,7 +52,7 @@ export default function Sms() {
   const send = async () => {
     setSending(true)
     await new Promise((r) => setTimeout(r, 500))
-    const template = TEMPLATES.find((t) => t.body === message)
+    const template = TEMPLATES.find((t) => trData(t.body) === message)
     sendSms({ title: template?.name ?? 'Custom message', audience: audienceLabel, message, recipients: recipients.length, credits: cost })
     setSending(false)
     toast({ tone: 'success', title: tr("SMS sent"), description: tr('{n} guardians · {credits} credits used', { n: recipients.length, credits: cost }) })
@@ -91,7 +92,7 @@ export default function Sms() {
               <p className="mb-2 text-[13px] font-semibold text-ink-soft">{tr("Templates")}</p>
               <div className="flex flex-wrap gap-2">
                 {TEMPLATES.map((t) => (
-                  <button key={t.name} type="button" onClick={() => setMessage(t.body)} className={`rounded-full border px-3 py-1.5 text-xs font-semibold transition ${message === t.body ? 'border-brand-500 bg-brand-50 text-brand-700' : 'border-line text-ink-soft hover:bg-gray-50'}`}>
+                  <button key={t.name} type="button" onClick={() => setMessage(trData(t.body))} className={`rounded-full border px-3 py-1.5 text-xs font-semibold transition ${message === trData(t.body) ? 'border-brand-500 bg-brand-50 text-brand-700' : 'border-line text-ink-soft hover:bg-gray-50'}`}>
                     {tr(t.name)}
                   </button>
                 ))}
@@ -153,7 +154,7 @@ export default function Sms() {
             {campaigns.slice(0, 10).map((c) => (
               <li key={c.id} className="flex flex-wrap items-center gap-4 px-5 py-4">
                 <span className="grid size-10 place-items-center rounded-xl bg-brand-50 text-brand-600"><MessageSquare className="size-4.5" /></span>
-                <div className="min-w-40 flex-1"><p className="text-sm font-semibold">{tr(c.title)}</p><p className="line-clamp-1 text-xs text-muted">{tr(c.audience)} · {formatDateTime(c.sentAt)}</p></div>
+                <div className="min-w-40 flex-1"><p className="text-sm font-semibold">{campaignTitle(c)}</p><p className="line-clamp-1 text-xs text-muted">{campaignAudience(c)} · {formatDateTime(c.sentAt)}</p></div>
                 <div className="text-right text-xs"><p className="font-semibold text-ink">{tr('{n} recipients', { n: c.recipients })}</p><p className="text-muted">{tr('{n} credits', { n: c.credits })}</p></div>
               </li>
             ))}

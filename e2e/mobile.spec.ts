@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test } from './fixtures'
 
 // Runs in the "phone" project (Pixel 7 size, touch). Most center owners run the app from a phone.
 

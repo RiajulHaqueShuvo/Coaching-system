@@ -53,7 +53,7 @@ function PageSkeleton() {
   )
 }
 
-/** Dev and test only: a page that always throws, to check the crash screen. */
+/** Dev and e2e test builds only: a page that always throws, to check the crash screen. */
 function CrashTest(): ReactNode {
   throw new Error('Crash test page')
 }
@@ -71,7 +71,7 @@ export default function App() {
         {ROUTES.map(({ path, Component }) => (
           <Route key={path} path={path} element={<PageBoundary><Suspense fallback={<PageSkeleton />}><Component /></Suspense></PageBoundary>} />
         ))}
-        {import.meta.env.DEV && <Route path="/__crash" element={<PageBoundary><CrashTest /></PageBoundary>} />}
+        {(import.meta.env.DEV || import.meta.env.MODE === 'e2e') && <Route path="/__crash" element={<PageBoundary><CrashTest /></PageBoundary>} />}
         <Route path="*" element={<NotFound />} />
       </Route>
     </Routes>

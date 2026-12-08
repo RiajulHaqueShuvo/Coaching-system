@@ -66,7 +66,7 @@ export default function Notice() {
         sendSms({ title: `Notice: ${draft.title.trim()}`, audience: draft.audience, message: draft.title.trim(), recipients, credits: smsCredits(draft.title.trim(), recipients) })
         smsNote = ' ' + tr('SMS sent to {n} guardian(s).', { n: recipients })
       } catch (error) {
-        if (error instanceof InsufficientCreditsError) smsNote = ' SMS not sent: not enough credits.'
+        if (error instanceof InsufficientCreditsError) smsNote = ' ' + tr('SMS not sent: not enough credits.')
         else throw error
       }
     }

@@ -158,13 +158,13 @@ function AdmissionForm({ editId }: { editId?: string }) {
     const file = e.target.files?.[0]
     e.target.value = ''
     if (!file) return
-    if (!['image/jpeg', 'image/png'].includes(file.type)) return setPhotoError('Only JPG or PNG images are allowed')
-    if (file.size > MAX_PHOTO_BYTES) return setPhotoError('Image is larger than 2 MB')
+    if (!['image/jpeg', 'image/png'].includes(file.type)) return setPhotoError(tr('Only JPG or PNG images are allowed'))
+    if (file.size > MAX_PHOTO_BYTES) return setPhotoError(tr('Image is larger than 2 MB'))
     try {
       setPhotoUrl(await compressImage(file))
       setPhotoError(undefined)
     } catch (error) {
-      setPhotoError(error instanceof Error ? error.message : 'Could not read this image')
+      setPhotoError(tr('Could not read this image'))
     }
   }
 

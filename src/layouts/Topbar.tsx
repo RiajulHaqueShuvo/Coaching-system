@@ -1,4 +1,4 @@
-import { tr } from '../lib/locale'
+import { tr, trData } from '../lib/locale'
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
 import {
@@ -275,7 +275,7 @@ function ProfileMenu({ onSignOut }: { onSignOut: () => void }) {
         <span className="sr-only">{tr("Account menu")}</span>
         <span className="hidden text-left leading-tight md:block">
           <span className="block text-[13px] font-semibold text-ink">{settings.adminName}</span>
-          <span className="block text-[11px] text-muted">{settings.adminRole}</span>
+          <span className="block text-[11px] text-muted">{trData(settings.adminRole)}</span>
         </span>
         <ChevronDown className={cn('hidden size-4 text-muted transition-transform md:block', open && 'rotate-180')} />
       </button>
@@ -283,7 +283,7 @@ function ProfileMenu({ onSignOut }: { onSignOut: () => void }) {
         <div role="menu" className="absolute right-0 mt-2 w-56 animate-slide-up rounded-xl border border-line bg-white p-1.5 shadow-pop">
           <div className="border-b border-line px-3 pt-1.5 pb-2.5">
             <p className="truncate text-[13px] font-semibold">{settings.centerName}</p>
-            <p className="truncate text-xs text-muted">{settings.branch}</p>
+            <p className="truncate text-xs text-muted">{trData(settings.branch)}</p>
           </div>
           {[
             { icon: User, label: tr("My profile"), to: '/settings' },

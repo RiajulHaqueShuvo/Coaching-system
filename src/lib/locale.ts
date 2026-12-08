@@ -34,23 +34,53 @@ export function intlLocale(): string {
   return currentLang === 'bn' ? 'bn-BD' : 'en-GB'
 }
 
-/** In development, every string still missing Bangla is collected in `window.__i18nMissing`. */
-const missing: Set<string> | undefined = import.meta.env?.DEV ? new Set() : undefined
+/**
+ * In development and end-to-end test builds, every string shown that has no Bangla yet is collected
+ * in `window.__i18nMissing`, in either language, so English-mode tests catch untranslated popups too.
+ */
+const trackMissing = Boolean(import.meta.env?.DEV || import.meta.env?.MODE === 'e2e')
+const MISSING_KEY = 'edupilot.i18nMissing'
+const missing: Set<string> | undefined = trackMissing ? new Set(readMissing()) : undefined
 if (missing && typeof window !== 'undefined') (window as unknown as { __i18nMissing: Set<string> }).__i18nMissing = missing
+
+/** Kept in sessionStorage so the list survives page reloads within a test. */
+function readMissing(): string[] {
+  try {
+    return JSON.parse(globalThis.sessionStorage?.getItem(MISSING_KEY) ?? '[]') as string[]
+  } catch {
+    return []
+  }
+}
+
+function noteMissing(text: string): void {
+  if (!missing || missing.has(text)) return
+  missing.add(text)
+  try {
+    globalThis.sessionStorage?.setItem(MISSING_KEY, JSON.stringify([...missing]))
+  } catch {
+    // Storage unavailable: the in-memory list still works for this page.
+  }
+}
 
 export function t(text: string, vars?: Record<string, string | number>): string {
   let out = text
-  if (currentLang === 'bn') {
-    const bn = BN[text]
-    if (bn !== undefined) out = bn
-    else missing?.add(text)
-  }
+  const bn = BN[text]
+  if (bn === undefined) noteMissing(text)
+  else if (currentLang === 'bn') out = bn
   if (vars) {
     for (const [name, value] of Object.entries(vars)) {
       out = out.replaceAll(`{${name}}`, typeof value === 'number' ? formatCount(value) : value)
     }
   }
   return out
+}
+
+/**
+ * For text the admin can edit (branch, role, saved SMS labels): shows the Bangla only when the
+ * value is still one of the built-in defaults; anything the admin typed is shown exactly as typed.
+ */
+export function trData(value: string): string {
+  return currentLang === 'bn' ? BN[value] ?? value : value
 }
 
 /** A count in the reader's digits, with South-Asian grouping. */

@@ -73,15 +73,16 @@ export default function Attendance() {
     if (notifyAbsent && absentees.length) {
       try {
         sendSms({
-          title: tr("Absent alert"),
-          audience: `${absentees.length} guardian(s) · ${parseISODate(date).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}`,
-          message: ABSENT_MESSAGE,
+          // Stored in English with an ISO date; the SMS page shows it in the reader's language.
+          title: 'Absent alert',
+          audience: `${absentees.length} guardian(s) · ${date}`,
+          message: tr(ABSENT_MESSAGE),
           recipients: absentees.length,
-          credits: smsCredits(ABSENT_MESSAGE, absentees.length),
+          credits: smsCredits(tr(ABSENT_MESSAGE), absentees.length),
         })
         smsNote = ' ' + tr('SMS sent to {n} guardian(s).', { n: absentees.length })
       } catch (error) {
-        if (error instanceof InsufficientCreditsError) smsNote = ' SMS not sent: not enough credits.'
+        if (error instanceof InsufficientCreditsError) smsNote = ' ' + tr('SMS not sent: not enough credits.')
         else throw error
       }
     }

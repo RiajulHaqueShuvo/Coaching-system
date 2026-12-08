@@ -24,7 +24,7 @@ export function useStudentRows(month = monthKey()): StudentRow[] {
       students.map((student) => ({
         student,
         status: feeStatus(student, transactions, dueDay, month),
-        paid: paidForMonth(transactions, student.id, month),
+        paid: paidForMonth(transactions, student.id, month, student.monthlyFee),
         due: outstandingFor(student, transactions, month),
         attendance: attendancePercent(student, attendance),
       })),

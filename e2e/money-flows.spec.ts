@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test } from './fixtures'
 import { db, thisMonth, todayISO, toast } from './helpers'
 
 // Each test gets a fresh browser profile, so it starts from the same demo data.

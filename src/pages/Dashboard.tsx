@@ -1,4 +1,4 @@
-import { formatCount, tr } from '../lib/locale'
+import { formatCount, tr, trData } from '../lib/locale'
 import { useMemo } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import {
@@ -76,7 +76,7 @@ export default function Dashboard() {
         <div>
           <p className="text-sm font-medium text-brand-600">{greeting}, {settings.adminName.split(' ')[0]} 👋</p>
           <h1 className="mt-1 text-2xl font-bold tracking-tight">{tr("Here’s how your coaching center is doing")}</h1>
-          <p className="mt-1 text-sm text-muted">{formatMonth(thisMonth)} · {settings.branch}</p>
+          <p className="mt-1 text-sm text-muted">{formatMonth(thisMonth)} · {trData(settings.branch)}</p>
         </div>
         <Button icon={Plus} onClick={() => navigate('/admission')}>{tr("New Admission")}</Button>
       </div>

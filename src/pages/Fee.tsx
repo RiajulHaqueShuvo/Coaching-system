@@ -13,14 +13,15 @@ import { getState, useDB } from '../store/store'
 import type { FeeStatus, PaymentMethod } from '../store/types'
 import { tr } from '../lib/locale'
 
-const MONTH_OPTIONS = Array.from({ length: 6 }, (_, i) => monthKey(addMonths(new Date(), -i)))
+// Next month (to see or take advance payments), this month, then the five before it.
+const MONTH_OPTIONS = Array.from({ length: 7 }, (_, i) => monthKey(addMonths(new Date(), 1 - i)))
 
 export default function Fee() {
   const toast = useToast()
   const settings = useSettings()
   const transactions = useDB((db) => db.transactions)
   const [params, setParams] = useSearchParams()
-  const [month, setMonth] = useState(MONTH_OPTIONS[0])
+  const [month, setMonth] = useState(MONTH_OPTIONS[1])
   const rowsAll = useStudentRows(month)
   const [filter, setFilter] = useState<'all' | FeeStatus | 'unpaid'>('all')
   const [query, setQuery] = useState('')

@@ -10,7 +10,7 @@ npm install
 npm run dev        # http://localhost:5730
 npm run build      # type-check + production build into dist/
 npm test           # unit tests for fees, attendance, SMS credits and undo
-npm run test:e2e   # browser tests: admission, fee collection, SMS, attendance, undo, Bangla, phone
+npm run test:e2e   # browser tests on a production build: admission, fees (partial, advance), SMS, attendance, exams, notices, undo, Bangla, phone
 npm run dev:phone  # open it on a phone on the same Wi-Fi (see docs/PHONE-TESTING.md)
 ```
 
@@ -20,8 +20,9 @@ The first `npm run test:e2e` on a new machine needs a browser: locally it uses t
 
 - Every visible string goes through `tr('English text', { placeholders })` from `src/lib/locale.ts`. The Bangla text lives in `src/lib/bn.ts`, keyed by the English.
 - Numbers, money and dates switch to Bangla digits and month names automatically. Amount and phone fields accept Bangla digits typed on a Bangla keyboard.
-- Data people type (student names, exam titles, notices) stays as they typed it. Printed receipts and CSV exports stay in English for now.
-- In development, a string with no Bangla translation is listed in `window.__i18nMissing`; the Bangla browser test fails if any page has one.
+- Data people type (student names, exam titles, notices) stays as they typed it. Built-in demo values (branch, role, SMS templates) and saved SMS history show in the reader's language (`trData`, `src/lib/campaigns.ts`).
+- Printed receipts, due lists, result sheets and invoices print in the language the admin is using. CSV exports stay English so spreadsheets keep stable column names.
+- In development and the e2e build, any text shown that has no Bangla is listed in `window.__i18nMissing`, in either language. Every browser test fails if it saw such text, so new popups and messages can't ship untranslated.
 
 ## If a screen crashes
 
@@ -34,7 +35,7 @@ Each page is wrapped in an error boundary (`src/components/ErrorBoundary.tsx`). 
 | `/` | Dashboard: KPIs, income vs expense chart, students by class, recent admissions, quick actions |
 | `/admission` | **New Admission** (copied from the Figma design): 4-step stepper with scroll-spy, validation, draft autosave, photo upload, BD phone formatting |
 | `/students` | Student Management: filters, search, bulk select, pagination, profile and delete dialogs |
-| `/fee` | Fee collection: status filters and a Collect-payment dialog (bKash, Nagad, cash, bank) |
+| `/fee` | Fee collection: status filters and a Collect-payment dialog (bKash, Nagad, cash, bank). Paying more than is due carries the extra into the next months as an advance |
 | `/exams` | Create Exam form and exam schedule |
 | `/attendance` | Daily roll call (Present, Late, Absent), plus SMS to guardians of absent students |
 | `/income`, `/expense` | Shared ledger: chart, category breakdown, transactions, add entry |

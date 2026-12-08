@@ -37,6 +37,43 @@ describe('paidForMonth', () => {
   })
 })
 
+describe('advance payments', () => {
+  it('carries an overpayment into the next months, one fee at a time', () => {
+    const txns = [payment({ amount: 7500, forMonth: '2026-10' })] // monthly fee is 3,000
+    expect(paidForMonth(txns, 'REG-1', '2026-10', 3000)).toBe(7500)
+    expect(paidForMonth(txns, 'REG-1', '2026-11', 3000)).toBe(4500)
+    expect(paidForMonth(txns, 'REG-1', '2026-12', 3000)).toBe(1500)
+    expect(paidForMonth(txns, 'REG-1', '2027-01', 3000)).toBe(0)
+  })
+
+  it('marks the next month paid when two months were paid at once', () => {
+    const fee = student().monthlyFee
+    const txns = [payment({ amount: fee * 2, forMonth: '2026-11' })]
+    expect(feeStatus(student(), txns, 10, '2026-12')).toBe('paid')
+    expect(outstandingFor(student(), txns, '2026-12')).toBe(0)
+    expect(outstandingFor(student(), txns, '2027-01')).toBe(fee)
+  })
+
+  it('uses a partial advance and leaves the rest due', () => {
+    const fee = student().monthlyFee
+    const txns = [payment({ amount: fee + 1000, forMonth: '2026-11' })]
+    expect(feeStatus(student(), txns, 10, '2026-12')).toBe('partial')
+    expect(outstandingFor(student(), txns, '2026-12')).toBe(fee - 1000)
+  })
+
+  it('does not create an advance when an earlier month was underpaid', () => {
+    const fee = student().monthlyFee
+    const txns = [payment({ amount: 500, forMonth: '2026-10' }), payment({ amount: fee, forMonth: '2026-11' })]
+    expect(outstandingFor(student(), txns, '2026-12')).toBe(fee)
+  })
+
+  it('crosses the year end', () => {
+    const fee = student().monthlyFee
+    const txns = [payment({ amount: fee * 2, forMonth: '2026-12' })]
+    expect(outstandingFor(student(), txns, '2027-01')).toBe(0)
+  })
+})
+
 describe('feeStatus', () => {
   it('is paid once payments reach the monthly fee', () => {
     expect(feeStatus(student(), [payment({ amount: 3000 })], 10, '2026-12')).toBe('paid')

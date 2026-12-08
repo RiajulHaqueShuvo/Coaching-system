@@ -1,5 +1,7 @@
 /** Browser-side exports: CSV downloads (opens in Excel) and printable documents. */
 
+import { getLang } from './locale'
+
 type Cell = string | number | boolean | null | undefined
 
 function escapeCsv(value: Cell): string {
@@ -31,6 +33,8 @@ const escapeHtml = (s: string) =>
 /** Escapes values interpolated into printable HTML — use for every piece of user data. */
 export const h = (value: Cell) => escapeHtml(value == null ? '' : String(value))
 
+const PRINT_FONTS = '<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Hind+Siliguri:wght@400;600;700&display=swap">'
+
 const PRINT_STYLES = `
   *{box-sizing:border-box} body{font-family:Inter,'Hind Siliguri',system-ui,sans-serif;color:#111827;margin:32px;font-size:13px}
   h1{font-size:20px;margin:0} h2{font-size:15px;margin:24px 0 8px} .muted{color:#6b7280}
@@ -51,13 +55,15 @@ export function printHtml(title: string, bodyHtml: string): void {
   document.body.appendChild(frame)
   const doc = frame.contentDocument!
   doc.open()
-  doc.write(`<!doctype html><html><head><meta charset="utf-8"><title>${h(title)}</title><style>${PRINT_STYLES}</style></head><body>${bodyHtml}</body></html>`)
+  doc.write(`<!doctype html><html lang="${getLang()}"><head><meta charset="utf-8"><title>${h(title)}</title>${PRINT_FONTS}<style>${PRINT_STYLES}</style></head><body>${bodyHtml}</body></html>`)
   doc.close()
   frame.contentWindow!.focus()
-  window.setTimeout(() => {
+  // The print frame is its own document: wait for its Bangla font, or the page prints in a fallback font.
+  const fontsReady = Promise.race([doc.fonts.ready, new Promise((resolve) => window.setTimeout(resolve, 2500))])
+  void fontsReady.then(() => {
     frame.contentWindow!.print()
     window.setTimeout(() => frame.remove(), 1000)
-  }, 250)
+  })
 }
 
 /** Shrinks an uploaded photo to a small JPEG data URL so it fits in local storage. */

@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test } from './fixtures'
 import { db } from './helpers'
 
 test('Bangla mode translates the interface and uses Bangla digits', async ({ page }) => {
@@ -10,13 +10,11 @@ test('Bangla mode translates the interface and uses Bangla digits', async ({ pag
   // Money on the dashboard is written with Bangla digits.
   await expect(page.locator('main').getByText(/৳[০-৯]/).first()).toBeVisible()
 
-  // Every page renders with no missing translation.
+  // Every page renders (the shared fixture then checks nothing shown lacks Bangla).
   for (const path of ['/admission', '/students', '/fee', '/exams', '/attendance', '/income', '/expense', '/sms', '/sms-buy', '/notice', '/live-class', '/live-record', '/subscription', '/settings']) {
     await page.goto(path)
     await expect(page.locator('main h1')).toBeVisible()
   }
-  const missing = await page.evaluate(() => [...((window as unknown as { __i18nMissing?: Iterable<string> }).__i18nMissing ?? [])])
-  expect(missing).toEqual([])
 })
 
 test('amounts typed with a Bangla keyboard are saved as numbers', async ({ page }) => {
@@ -25,7 +23,7 @@ test('amounts typed with a Bangla keyboard are saved as numbers', async ({ page 
   const before = await db(page)
   await page.locator('tbody tr').getByRole('button', { name: 'আদায়' }).first().click()
   const dialog = page.getByRole('dialog')
-  await dialog.getByText('নগদ টাকা', { exact: true }).click()
+  await dialog.getByText('ক্যাশ', { exact: true }).click()
   const amount = dialog.getByRole('textbox', { name: 'পরিমাণ' })
   await amount.fill('')
   await amount.pressSequentially('৫০০')
