@@ -102,6 +102,38 @@ describe('roles', () => {
     expect(await t.failure(`insert into transactions (center_id, ref, kind, title, category, method, amount) values ($1, 'X-1', 'expense', 'Tea', 'Other', 'Cash', 50)`, [a.centerId])).toMatch(/row-level security/)
   })
 
+  it("teachers can't see student fees or guardian phone numbers", async () => {
+    const student = await admit(t, a.owner, a.centerId, { monthly_fee: 1500, guardian_phone1: '01711000000', guardian_phone2: '01811000000' })
+    await t.as(a.teacher)
+    // They still see the student's profile...
+    expect((await t.rows<{ name: string }>('select name from students where id = $1', [student.id]))[0].name).toBe('Rahim Uddin')
+    // ...but the fields aren't on it, and the table that holds them is empty for them.
+    expect(await t.failure('select monthly_fee from students')).toMatch(/does not exist/)
+    expect(await t.failure('select guardian_phone1 from students')).toMatch(/does not exist/)
+    expect(await t.rows('select * from student_private')).toEqual([])
+    await t.rows('update student_private set monthly_fee = 1 where student_id = $1', [student.id])
+    // Teachers can still send the absent alert; the phone number never reaches them.
+    await t.asAdmin()
+    await t.rows('update centers set sms_balance = 10 where id = $1', [a.centerId])
+    await t.as(a.teacher)
+    const [sent] = await t.rows<{ recipients: number }>('select recipients from public.send_sms($1, $2, $3, $4, $5)', [a.centerId, 'Absent alert', 'Class 9', 'Absent today', [student.id]])
+    expect(sent.recipients).toBe(1)
+    expect(await t.rows('select * from sms_campaign_recipients')).toEqual([])
+
+    await t.as(a.accountant)
+    expect(await t.rows('select monthly_fee, guardian_phone1, guardian_phone2 from student_private where student_id = $1', [student.id]))
+      .toEqual([{ monthly_fee: 1500, guardian_phone1: '01711000000', guardian_phone2: '01811000000' }])
+  })
+
+  it('money roles change the monthly fee and guardian phones, but never the admission fee already charged', async () => {
+    const student = await admit(t, a.owner, a.centerId, { admission_fee: 1000, monthly_fee: 1500 })
+    await t.as(a.accountant)
+    await t.rows(`update student_private set monthly_fee = 1800, guardian_phone2 = '01911000000' where student_id = $1`, [student.id])
+    expect(await t.failure('update student_private set admission_fee = 0 where student_id = $1', [student.id])).toMatch(/permission denied/)
+    expect(await t.failure(`update student_private set guardian_phone1 = '12345' where student_id = $1`, [student.id])).toMatch(/check constraint/)
+    expect(await t.rows('select admission_fee, monthly_fee from student_private where student_id = $1', [student.id])).toEqual([{ admission_fee: 1000, monthly_fee: 1800 }])
+  })
+
   it('teachers take attendance, set exams and enter marks; they read students but cannot admit them', async () => {
     const student = await admit(t, a.owner, a.centerId)
     await t.as(a.teacher)

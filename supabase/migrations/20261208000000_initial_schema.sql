@@ -139,10 +139,6 @@ create table public.students (
   present_address   text not null default '',
   permanent_address text not null default '',
   guardian_name     text not null default '',
-  guardian_phone1   text not null default '' check (guardian_phone1 = '' or guardian_phone1 ~ '^01[3-9][0-9]{8}$'),
-  guardian_phone2   text not null default '' check (guardian_phone2 = '' or guardian_phone2 ~ '^01[3-9][0-9]{8}$'),
-  admission_fee     integer not null default 0 check (admission_fee >= 0),
-  monthly_fee       integer not null default 0 check (monthly_fee >= 0),
   admission_date    date not null default app.today(),
   referred_by       text not null default '',
   course            text not null default '',
@@ -158,6 +154,19 @@ create table public.students (
   unique (center_id, id)
 );
 create index students_center_class_idx on public.students (center_id, class_name) where deleted_at is null;
+
+-- A student's fees and guardian phone numbers. Kept apart from the rest of the profile so that
+-- teachers, who read students for attendance and marks, never see them.
+create table public.student_private (
+  student_id      uuid primary key,
+  center_id       uuid not null,
+  admission_fee   integer not null default 0 check (admission_fee >= 0),
+  monthly_fee     integer not null default 0 check (monthly_fee >= 0),
+  guardian_phone1 text not null default '' check (guardian_phone1 = '' or guardian_phone1 ~ '^01[3-9][0-9]{8}$'),
+  guardian_phone2 text not null default '' check (guardian_phone2 = '' or guardian_phone2 ~ '^01[3-9][0-9]{8}$'),
+  updated_at      timestamptz not null default now(),
+  foreign key (center_id, student_id) references public.students (center_id, id)
+);
 
 -- ───────────────────────────── Money ─────────────────────────────
 
@@ -338,13 +347,14 @@ declare
   r jsonb := case when tg_op = 'DELETE' then to_jsonb(old) else to_jsonb(new) end;
 begin
   insert into public.audit_log (center_id, table_name, row_id, action, actor, old_row, new_row)
-  values ((r ->> 'center_id')::uuid, tg_table_name, coalesce(r ->> 'id', r ->> 'user_id', ''), lower(tg_op), auth.uid(),
+  values ((r ->> 'center_id')::uuid, tg_table_name, coalesce(r ->> 'id', r ->> 'student_id', r ->> 'user_id', ''), lower(tg_op), auth.uid(),
           case when tg_op <> 'INSERT' then to_jsonb(old) end,
           case when tg_op <> 'DELETE' then to_jsonb(new) end);
   return null; -- AFTER trigger: the return value is ignored
 end $$;
 
 create trigger audit_students after insert or update or delete on public.students for each row execute function app.audit();
+create trigger audit_student_private after insert or update or delete on public.student_private for each row execute function app.audit();
 create trigger audit_transactions after insert or update or delete on public.transactions for each row execute function app.audit();
 create trigger audit_memberships after insert or update or delete on public.memberships for each row execute function app.audit();
 
@@ -362,10 +372,15 @@ begin
     end if;
     new.updated_at := now();
   end if;
+  if tg_table_name = 'student_private' then
+    if new.student_id is distinct from old.student_id then raise exception 'not_allowed: student is fixed'; end if;
+    new.updated_at := now();
+  end if;
   return new;
 end $$;
 
 create trigger guard_students before update on public.students for each row execute function app.guard_update();
+create trigger guard_student_private before update on public.student_private for each row execute function app.guard_update();
 create trigger guard_exams before update on public.exams for each row execute function app.guard_update();
 create trigger guard_notices before update on public.notices for each row execute function app.guard_update();
 create trigger guard_live before update on public.live_sessions for each row execute function app.guard_update();
@@ -402,6 +417,7 @@ alter table public.centers enable row level security;
 alter table public.memberships enable row level security;
 alter table public.invitations enable row level security;
 alter table public.students enable row level security;
+alter table public.student_private enable row level security;
 alter table public.transactions enable row level security;
 alter table public.exams enable row level security;
 alter table public.exam_results enable row level security;
@@ -430,6 +446,10 @@ create policy invitations_read on public.invitations for select to authenticated
 -- Students: everyone reads (teachers need names for attendance); money roles add and edit.
 create policy students_read on public.students for select to authenticated using (app.is_member(center_id));
 create policy students_edit on public.students for update to authenticated
+  using (app.can_write(center_id, app.money_roles())) with check (app.can_write(center_id, app.money_roles()));
+-- Fees and guardian phones: money roles only. Teachers get nothing from this table.
+create policy student_private_read on public.student_private for select to authenticated using (app.has_role(center_id, app.money_roles()));
+create policy student_private_edit on public.student_private for update to authenticated
   using (app.can_write(center_id, app.money_roles())) with check (app.can_write(center_id, app.money_roles()));
 
 -- Money: only money roles, and only reading or adding; voiding goes through a function.
@@ -489,9 +509,12 @@ grant insert (id, center_id, ref, kind, title, category, method, amount, date) o
 -- archive (active) or remove (deleted_at) a student, never the ID, center or history.
 revoke insert, update, delete on public.students from authenticated;
 grant update (name, photo_path, class_name, subjects, class_time, school, date_of_birth, gender, religion,
-  blood_group, phone, whatsapp, present_address, permanent_address, guardian_name, guardian_phone1,
-  guardian_phone2, monthly_fee, referred_by, course, course_class, active, attendance_base, deleted_at)
+  blood_group, phone, whatsapp, present_address, permanent_address, guardian_name,
+  referred_by, course, course_class, active, attendance_base, deleted_at)
   on public.students to authenticated;
+-- The admission fee is history (it was charged at admission), so only the rest can change.
+revoke insert, update, delete on public.student_private from authenticated;
+grant update (monthly_fee, guardian_phone1, guardian_phone2) on public.student_private to authenticated;
 
 -- ───────────────────────────── Functions the app calls ─────────────────────────────
 -- Every function checks the caller's role itself, runs in one transaction, and raises an
@@ -563,6 +586,7 @@ declare
   v_center public.centers;
   v_count integer;
   v_student public.students;
+  v_private public.student_private;
 begin
   perform app.require_write(p_center, app.money_roles());
 
@@ -587,8 +611,10 @@ begin
   v_student := jsonb_populate_record(null::public.students,
     jsonb_build_object('subjects', '[]'::jsonb, 'class_time', '', 'school', '', 'gender', 'other', 'religion', '',
       'blood_group', '', 'phone', '', 'whatsapp', '', 'present_address', '', 'permanent_address', '',
-      'guardian_name', '', 'guardian_phone1', '', 'guardian_phone2', '', 'admission_fee', 0, 'monthly_fee', 0,
-      'referred_by', '', 'course', '', 'course_class', '') || jsonb_strip_nulls(p_student));
+      'guardian_name', '', 'referred_by', '', 'course', '', 'course_class', '') || jsonb_strip_nulls(p_student));
+  v_private := jsonb_populate_record(null::public.student_private,
+    jsonb_build_object('admission_fee', 0, 'monthly_fee', 0, 'guardian_phone1', '', 'guardian_phone2', '')
+    || jsonb_strip_nulls(p_student));
   v_student.id := coalesce(p_request_id, gen_random_uuid());
   v_student.center_id := p_center;
   v_student.reg_id := format('REG-%s-%s', to_char(app.today(), 'YYYY'), lpad(v_center.reg_counter::text, 4, '0'));
@@ -601,10 +627,15 @@ begin
   v_student.admission_date := coalesce(v_student.admission_date, app.today());
   insert into public.students select v_student.*;
 
-  if coalesce(v_student.admission_fee, 0) > 0 then
+  v_private.student_id := v_student.id;
+  v_private.center_id := p_center;
+  v_private.updated_at := now();
+  insert into public.student_private select v_private.*;
+
+  if v_private.admission_fee > 0 then
     insert into public.transactions (center_id, ref, kind, title, category, method, amount, date, student_id)
     values (p_center, format('INV-%s', substr(md5(random()::text), 1, 8)), 'income', format('Admission fee — %s', v_student.name),
-            'Admission fee', p_payment_method, v_student.admission_fee, v_student.admission_date, v_student.id);
+            'Admission fee', p_payment_method, v_private.admission_fee, v_student.admission_date, v_student.id);
   end if;
 
   return v_student;
@@ -705,8 +736,8 @@ begin
   end if;
   if char_length(coalesce(p_message, '')) = 0 then raise exception 'empty_message'; end if;
 
-  select count(*) into v_recipients from public.students s
-  where s.center_id = p_center and s.id = any (p_students) and s.deleted_at is null and s.guardian_phone1 <> '';
+  select count(*) into v_recipients from public.students s join public.student_private sp on sp.student_id = s.id
+  where s.center_id = p_center and s.id = any (p_students) and s.deleted_at is null and sp.guardian_phone1 <> '';
   if v_recipients = 0 then raise exception 'no_recipients'; end if;
   v_credits := app.sms_parts(p_message) * v_recipients;
 
@@ -717,8 +748,8 @@ begin
   values (coalesce(p_request_id, gen_random_uuid()), p_center, left(p_title, 200), left(p_audience, 200), p_message, v_recipients, v_credits, auth.uid())
   returning * into v_campaign;
   insert into public.sms_campaign_recipients (campaign_id, student_id, phone)
-  select v_campaign.id, s.id, s.guardian_phone1 from public.students s
-  where s.center_id = p_center and s.id = any (p_students) and s.deleted_at is null and s.guardian_phone1 <> '';
+  select v_campaign.id, s.id, sp.guardian_phone1 from public.students s join public.student_private sp on sp.student_id = s.id
+  where s.center_id = p_center and s.id = any (p_students) and s.deleted_at is null and sp.guardian_phone1 <> '';
   return v_campaign;
 end $$;
 

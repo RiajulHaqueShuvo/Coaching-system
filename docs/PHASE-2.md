@@ -11,7 +11,7 @@ then the Pro plan (about $25/month) once real centers use it.
 | Step | State |
 |---|---|
 | 1. Database design: tables, security rules, money functions | ✅ Done: `supabase/migrations/` |
-| 2. Tests proving the rules | ✅ Done: 40 tests in `supabase/tests/`, run with `npm test` |
+| 2. Tests proving the rules | ✅ Done: 42 tests in `supabase/tests/`, run with `npm test` |
 | 3. Supabase project (needs you, see below) | ⏳ Waiting |
 | 4. Sign-up, sign-in and staff invite screens | Next |
 | 5. Switch the app from browser storage to the database | Next |
@@ -26,13 +26,20 @@ then the Pro plan (about $25/month) once real centers use it.
 | Admit and edit students | ✅ | ✅ | ✅ | — |
 | Collect fees, income and expenses | ✅ | ✅ | ✅ | — |
 | **See any money** | ✅ | ✅ | ✅ | **—** |
+| **See student fees and guardian phone numbers** | ✅ | ✅ | ✅ | **—** |
 | Send SMS | ✅ | ✅ | ✅ | ✅ |
 | Attendance, exams, marks, notices, live classes | ✅ | ✅ | — | ✅ |
 | Edit center profile | ✅ | ✅ | — | — |
 | Invite and remove staff, see billing and the audit trail | ✅ | — | — | — |
 
 Teachers can send SMS (for example the absent alert). They can't see the SMS history or the
-balance, because those are money.
+balance, because those are money, and the guardian's number never reaches them: the database
+looks it up itself when sending.
+
+Fees and guardian phone numbers are kept in a separate table (`student_private`) that only
+owner, admin and accountant can read. The rest of the student profile is visible to teachers,
+for attendance and marks. The admission fee can't be changed after admission, because it was
+already charged.
 
 ## How the data is protected
 
@@ -93,8 +100,6 @@ Steps 1, 2, 4 and 5 are built in the app during step 5 of this phase.
 
 ## Decisions to revisit
 
-- Teachers can see each student's monthly fee and guardian phone numbers on the student
-  profile. If those should be hidden, teachers need their own student view without them.
 - Two people spending SMS credits at the very same moment is handled by a single database
   update that only succeeds if the balance covers it. That's the standard safe pattern, but the
   in-memory test database can't run two people at once, so it's checked on real Supabase only.
