@@ -102,7 +102,7 @@ Steps 1, 2, 4 and 5 are built in the app during step 5 of this phase.
    These two are safe to share: they're built into the app anyway, and the security rules
    above are what protect the data. **Never send the `service_role` key or the database password.**
 4. In **Authentication → URL Configuration**, set the Site URL to the address the app will live at,
-   and add `http://localhost:5173/**` and `https://<that address>/**` to the Redirect URLs.
+   and add `http://localhost:5730/**` and `https://<that address>/**` to the Redirect URLs.
    Confirmation and password-reset emails only link back to addresses on this list.
 5. Leave **Confirm email** on (Authentication → Sign In / Providers → Email). The sign-up screen
    is built for it: it asks people to check their email before signing in.
